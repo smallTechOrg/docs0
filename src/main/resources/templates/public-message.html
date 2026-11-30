@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title th:text="${'docs0: ' + title}">docs0</title>
+  <title th:text="${'tools0: ' + title}">tools0</title>
   <th:block th:replace="~{admin/fragments :: styles}"></th:block>
 </head>
 <body>
 <main>
-  <nav class="top"><a class="brand" href="/">docs0</a></nav>
+  <nav class="top"><a class="brand" href="/">tools0</a></nav>
   <h1 th:text="${title}">Title</h1>
   <div class="card pad msg" th:classappend="${ok} ? 'notice' : 'error'" id="message">
     <p th:text="${message}">Message</p>

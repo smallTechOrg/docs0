@@ -1,6 +1,6 @@
 # Agent design (AI-native lens)
 
-## Does docs0 need an agent?
+## Does tools0 need an agent?
 
 Yes. Answering "what did we decide about X" over thousands of documents is multi-step and
 cannot be specified in advance: the right search terms, which hits to read, and when the
@@ -54,7 +54,7 @@ id, and a citation to it is dropped by the verifier. The model is never told tha
 **Who counts as the audience.** Restricted knowledge is for a private audience only. A DM is the one asker;
 a private channel (or group DM) is its members, where each must be covered by the document's principals. A
 **public channel is never a private audience**: anyone in the workspace can read it, so it gets shared knowledge
-only (`Audience.sharedOnly()`), however few members it has. So does any channel whose privacy docs0 cannot
+only (`Audience.sharedOnly()`), however few members it has. So does any channel whose privacy tools0 cannot
 determine: privacy comes from Slack's `conversations.info` (`is_private`, `is_im`, `is_mpim`), is remembered per
 tenant and channel for five minutes, and a failed lookup means "treat as public". The proactive (unprompted)
 path builds its audience the same way.
@@ -73,7 +73,7 @@ mailbox) was **returned to the model during the run** by `search_knowledge`, `re
 interaction stores it at answer time. It is also decided at render time by joining the cited document ids to
 `document.restricted` (so answers logged before the flag existed are covered); either one makes it private.
 Insights, the digest, Costs and the theme call treat it the same way (the question text is withheld too). For a private interaction no admin page renders its answer text, cited titles, URLs or quotes:
-the Corrections page ("Unhappy answers", and the "docs0 answered" original answer of a pending correction
+the Corrections page ("Unhappy answers", and the "tools0 answered" original answer of a pending correction
 made in reply to it) shows the notice "This answer used a private source, so it isn't shown here."; the
 Costs page's most-expensive list shows "Question not shown (private source)" instead of the question. The
 question text and metadata stay elsewhere (DM questions already show as "DM").
@@ -145,7 +145,7 @@ in the messages, after the cached prefix.
 ## Model and parameters
 
 - Model `claude-sonnet-5-5` (user decision, for cost), overridable with
-  `DOCS0_ANTHROPIC_MODEL`.
+  `TOOLS0_ANTHROPIC_MODEL`.
 - Thinking is adaptive. Effort `medium`.
 - `max_tokens` 16000, non-streaming requests; the Slack status line carries progress.
 - Non-beta Messages API with a manual loop, so each tool call can update the status line
@@ -157,14 +157,14 @@ in the messages, after the cached prefix.
   short apology in the thread and an `error` on the interaction.
 - Token usage from every model turn is summed onto the interaction; cost is computed
   from configured per-million prices ($2 in / $10 out for Sonnet 5.5).
-- **Spend cap.** A hard monthly cap per tenant (`DOCS0_MONTHLY_BUDGET_USD`, $100 for
+- **Spend cap.** A hard monthly cap per tenant (`TOOLS0_MONTHLY_BUDGET_USD`, $100 for
   smallTech). Before running the loop the Slack layer checks `BudgetService.exhausted`;
-  when the month's logged cost has reached the cap docs0 replies that the monthly budget
+  when the month's logged cost has reached the cap tools0 replies that the monthly budget
   is used up and does not call the model.
 
 ## Conversation memory
 
-Thread history is passed as plain prior turns: each earlier question and docs0's final
+Thread history is passed as plain prior turns: each earlier question and tools0's final
 answer text, oldest first, capped at the last 10 exchanges. Tool traces and thinking
 blocks are not replayed; each question runs a fresh loop. A DM uses the last 10 exchanges
 of the whole DM.

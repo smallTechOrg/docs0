@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>docs0 model</title>
+  <title>tools0 model</title>
   <th:block th:replace="~{admin/fragments :: styles}"></th:block>
 </head>
 <body>
@@ -30,7 +30,7 @@
       <label class="row" style="cursor:pointer">
         <input type="radio" name="provider" value="anthropic" th:checked="${current.provider == 'anthropic'}">
         <span class="name">Anthropic</span>
-        <span class="detail" th:text="${anthropicConfigured ? anthropicModel + ', key and prices from the environment' : 'no DOCS0_ANTHROPIC_API_KEY set'}">claude-sonnet-5-5</span>
+        <span class="detail" th:text="${anthropicConfigured ? anthropicModel + ', key and prices from the environment' : 'no TOOLS0_ANTHROPIC_API_KEY set'}">claude-sonnet-5-5</span>
       </label>
       <label class="row" style="cursor:pointer">
         <input type="radio" name="provider" value="openai" th:checked="${current.provider == 'openai'}">
@@ -44,14 +44,14 @@
       <p><label>Base URL<br>
         <input type="url" name="baseUrl" style="width:100%" placeholder="https://api.openai.com/v1"
                th:value="${current.baseUrl}"></label></p>
-      <p class="sub">docs0 calls <code>{base URL}/chat/completions</code>. The model must support tool (function) calling.</p>
+      <p class="sub">tools0 calls <code>{base URL}/chat/completions</code>. The model must support tool (function) calling.</p>
       <p><label>Model<br>
         <input type="text" name="model" style="width:100%" placeholder="gpt-4.1-mini" th:value="${current.model}"></label></p>
       <p><label>API key<br>
         <input type="password" name="apiKey" style="width:100%" autocomplete="off"
                th:placeholder="${current.hasKey ? 'stored' + (current.keyHint != null ? ' (ends in ' + current.keyHint + ')' : '') + ' — leave blank to keep it' : 'leave blank for a server that needs no key'}"></label></p>
       <p th:if="${current.hasKey}"><label><input type="checkbox" name="clearKey" value="true"> Remove the stored key</label></p>
-      <p class="sub" th:unless="${canStoreKey}">DOCS0_ENCRYPTION_KEY is not set, so a key cannot be stored.</p>
+      <p class="sub" th:unless="${canStoreKey}">TOOLS0_ENCRYPTION_KEY is not set, so a key cannot be stored.</p>
       <p><label>Price per million input tokens (USD)
         <input type="text" name="inputPrice" size="8" th:value="${current.inputPricePerMtok}"></label>
         &nbsp; <label>output

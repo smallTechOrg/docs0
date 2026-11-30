@@ -4,24 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>docs0 agents</title>
+  <title>tools0 agents</title>
   <th:block th:replace="~{admin/fragments :: styles}"></th:block>
 </head>
 <body>
 <main>
   <nav th:replace="~{admin/fragments :: nav('agents')}"></nav>
   <h1>Agents</h1>
-  <p class="sub">Let other agents, such as Zer0, use docs0's knowledge over MCP.</p>
+  <p class="sub">Let other agents, such as Zer0, use tools0's knowledge over MCP.</p>
 
   <div class="card pad msg notice" th:if="${notice}" th:text="${notice}">Saved.</div>
   <div class="card pad msg error" th:if="${error}" th:text="${error}">Something went wrong.</div>
   <div class="card pad" th:if="${secret}" id="new-token">
     <p><b>New token</b> (shown once):</p>
-    <p><code th:text="${secret}">d0-mcp-…</code></p>
+    <p><code th:text="${secret}">t0-mcp-…</code></p>
   </div>
 
   <div class="card pad">
-    <p>MCP endpoint: <code th:text="${endpoint}">https://docs0.smalltech.in/mcp</code></p>
+    <p>MCP endpoint: <code th:text="${endpoint}">https://tools0.smalltech.in/mcp</code></p>
     <p class="sub">Streamable HTTP. Send <code>Authorization: Bearer &lt;token&gt;</code>. Tools: ask_docs, search_docs,
       read_document, record_feedback, submit_correction. The calling agent's code says who will see each answer, and
       private documents are only used when everyone in that audience may see them.</p>

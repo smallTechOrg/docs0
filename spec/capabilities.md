@@ -4,14 +4,14 @@ Each capability lists its behaviour and the phase that delivers it (see `roadmap
 
 ## C1. Slack conversation (Phase 1)
 
-- **Triggers.** An `app_mention` in a channel docs0 is in. Any message in a DM with
-  docs0. Any reply in a thread where docs0 has already answered (no @mention needed).
-- **Ignored.** Messages from bots (including docs0), message edits and deletions, channel
-  joins, and thread replies in threads docs0 has not answered.
+- **Triggers.** An `app_mention` in a channel tools0 is in. Any message in a DM with
+  tools0. Any reply in a thread where tools0 has already answered (no @mention needed).
+- **Ignored.** Messages from bots (including tools0), message edits and deletions, channel
+  joins, and thread replies in threads tools0 has not answered.
 - **Threading.** A channel answer is always posted in the thread of the triggering
   message (a new thread if the mention is top-level). A DM answer is posted in the DM,
   unthreaded, unless the user wrote inside a DM thread.
-- **Status line.** docs0 immediately posts a status message ("Searching your docs…"), updates
+- **Status line.** tools0 immediately posts a status message ("Searching your docs…"), updates
   it in place as tools run ("Reading *Pricing 2026*…"), then replaces it with the answer.
   Updates are throttled to one per second. Everything in a status line (titles, search words) is escaped for
   Slack and titles and queries are cut to 80 characters.
@@ -22,9 +22,9 @@ Each capability lists its behaviour and the phase that delivers it (see `roadmap
   thread on behalf of the clicker.
 - **Clarify / unknown.** A clarifying question is posted as plain text; the user's next
   reply in the thread continues the conversation. "I don't know" names what was searched.
-- **Empty mention.** "@docs0" with no text gets a one-line hint on how to ask.
+- **Empty mention.** "@tools0" with no text gets a one-line hint on how to ask.
 - **Failures.** If answering fails, the status line becomes a short apology; nothing is
-  left spinning. If the knowledge base is empty, docs0 says no sources are synced yet.
+  left spinning. If the knowledge base is empty, tools0 says no sources are synced yet.
 - **Concurrency.** Questions are handled off the Slack event thread; the event is
   acknowledged within 3 seconds. Duplicate event deliveries are de-duplicated.
 - **Logging.** Every question and answer is stored as an interaction with who asked,
@@ -35,7 +35,7 @@ Each capability lists its behaviour and the phase that delivers it (see `roadmap
 There is no service account. An admin connects Drive from the dashboard.
 
 - **Connect with Google.** On the Sources page the admin clicks *Connect Google Drive*,
-  signs in with Google and grants read-only Drive access. docs0 stores the resulting
+  signs in with Google and grants read-only Drive access. tools0 stores the resulting
   refresh token encrypted, per tenant, and shows which Google account is connected.
 - **Choose what to index.** After connecting, the admin browses their Drive on the
   Sources page — My Drive folders, folders shared with them, and shared drives — opens
@@ -43,10 +43,10 @@ There is no service account. An admin connects Drive from the dashboard.
   folder is included, recursively. Nothing is indexed until at least one folder is
   chosen. The selection can be changed at any time.
 - **Check access.** For the current selection the page shows each folder's name and how
-  many indexable files docs0 found in it, without waiting for a sync.
+  many indexable files tools0 found in it, without waiting for a sync.
 - **Sync now.** A button starts a sync immediately; the page shows it running and then
-  the result. Syncs also run at startup and every 15 minutes (hosted: as the Cloud Run Job `docs0-sync` started by Cloud
-  Scheduler; `DOCS0_INTERNAL_SCHEDULER=false` turns the in-process timers off, and "Sync now" then starts the job).
+  the result. Syncs also run at startup and every 15 minutes (hosted: as the Cloud Run Job `tools0-sync` started by Cloud
+  Scheduler; `TOOLS0_INTERNAL_SCHEDULER=false` turns the in-process timers off, and "Sync now" then starts the job).
 - **Disconnect.** Removes the stored grant and marks the source's documents deleted so
   they drop out of answers.
 - **Types.** Google Docs, Sheets and Slides (exported to text / CSV), PDFs, and plain
@@ -60,12 +60,12 @@ There is no service account. An admin connects Drive from the dashboard.
   any error. Recent runs are listed on the Sources page.
 - **Stored per document.** Title, type, link, owner name and email, modified time, full
   extracted text.
-- **Setup needed once per deployment.** A Google OAuth client (`DOCS0_GOOGLE_OAUTH_CLIENT_ID`,
-  `DOCS0_GOOGLE_OAUTH_CLIENT_SECRET`) with redirect URI
-  `<DOCS0_PUBLIC_URL>/admin/sources/google/callback`, and `DOCS0_ENCRYPTION_KEY`. When
+- **Setup needed once per deployment.** A Google OAuth client (`TOOLS0_GOOGLE_OAUTH_CLIENT_ID`,
+  `TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET`) with redirect URI
+  `<TOOLS0_PUBLIC_URL>/admin/sources/google/callback`, and `TOOLS0_ENCRYPTION_KEY`. When
   any is missing the Sources page explains what to set instead of showing the button.
 - **Admin access.** Pages under `/admin` require HTTP Basic auth with
-  `DOCS0_ADMIN_PASSWORD` (user `admin`). When no password is set they are served only
+  `TOOLS0_ADMIN_PASSWORD` (user `admin`). When no password is set they are served only
   to requests from the local machine.
 
 ## C3. Cited answering (Phase 1)
@@ -81,15 +81,15 @@ document count; last sync run; number of questions answered. `/health` returns J
 
 ## C5. Feedback and corrections (Phase 2)
 
-- 👍 and 👎 reactions on a docs0 answer are recorded per user (a changed reaction updates
-  the row, a removed one deletes it). Reactions on other messages, other emoji and docs0's
-  own reactions are ignored. The first 👎 on an answer makes docs0 ask in thread what was
+- 👍 and 👎 reactions on a tools0 answer are recorded per user (a changed reaction updates
+  the row, a removed one deletes it). Reactions on other messages, other emoji and tools0's
+  own reactions are ignored. The first 👎 on an answer makes tools0 ask in thread what was
   wrong; it asks once per answer and then waits up to 24 hours for the reply.
-- A thread (or DM) reply that corrects docs0 is stored as a pending correction with author,
-  the question that was answered, docs0's answer and the corrected fact. A reply is checked
+- A thread (or DM) reply that corrects tools0 is stored as a pending correction with author,
+  the question that was answered, tools0's answer and the corrected fact. A reply is checked
   only when a "what was wrong?" prompt is waiting or it contains a phrase like "that's
   wrong", "actually," or "should be"; one small model call then decides correction or
-  question. A question, or a failed call, is answered normally. docs0 thanks the author and
+  question. A question, or a failed call, is answered normally. tools0 thanks the author and
   says an admin will review it.
 - An admin approves (optionally editing the wording), rejects or later un-approves
   corrections on the dashboard. Only approved corrections influence answers.
@@ -114,12 +114,12 @@ source kind. Later sources get the same connect, check access and sync-now treat
 ## C7. Linear and Trello (Phase 3)
 
 Linear issues, projects and documents and Trello boards and cards are shared knowledge, in
-the same index as Drive. docs0 can also create one new Linear issue or Trello card from a
+the same index as Drive. tools0 can also create one new Linear issue or Trello card from a
 Slack thread, only after the asker confirms. It never edits or deletes anything in either tool.
 
 - **Connect.** On the Sources page the admin pastes a Linear personal API key (`lin_api_…`)
-  or a Trello API key and token. docs0 tests them with one call and stores them only if the
-  tool accepts them, AES-256-GCM encrypted per tenant (`DOCS0_ENCRYPTION_KEY`) in
+  or a Trello API key and token. tools0 tests them with one call and stores them only if the
+  tool accepts them, AES-256-GCM encrypted per tenant (`TOOLS0_ENCRYPTION_KEY`) in
   `source_credential.encrypted_secret`. They are never logged or shown again; the page shows
   that a key is set and the workspace or account name the test call returned. No new
   environment variable is needed.
@@ -130,8 +130,8 @@ Slack thread, only after the asker confirms. It never edits or deletes anything 
 - **Check access, Sync now, Disconnect** work as for Drive: counts of issues or cards found
   for the selection (capped at 2,000), an asynchronous sync, and a disconnect that deletes the
   secret and marks the source's documents deleted. The last five sync runs are listed.
-  Syncs also run at startup and every 15 minutes (hosted: as the Cloud Run Job `docs0-sync` started by Cloud
-  Scheduler; `DOCS0_INTERNAL_SCHEDULER=false` turns the in-process timers off, and "Sync now" then starts the job). Document counts per source kind are shown
+  Syncs also run at startup and every 15 minutes (hosted: as the Cloud Run Job `tools0-sync` started by Cloud
+  Scheduler; `TOOLS0_INTERNAL_SCHEDULER=false` turns the in-process timers off, and "Sync now" then starts the job). Document counts per source kind are shown
   on the Sources page.
 - **Documents.** One document per Linear issue (`issue:<id>`, title `ENG-12: <title>`),
   project (`project:<id>`) and Linear document (`doc:<id>`, only those attached to a project
@@ -152,12 +152,12 @@ Slack thread, only after the asker confirms. It never edits or deletes anything 
   document count and last sync.
 - **Creating.** When a source is connected with something chosen, the model gets
   `list_linear_teams` / `create_linear_issue` or `list_trello_boards_and_lists` /
-  `create_trello_card`. A create tool only stores a `pending_action` row. docs0 then posts a
+  `create_trello_card`. A create tool only stores a `pending_action` row. tools0 then posts a
   draft in the thread (kind, target, title, description excerpt) with **Create** and
   **Cancel** buttons. Only the person who asked can click; a draft older than an hour is
   expired; a double click creates exactly one item; success replaces the draft with a link,
   failure shows a plain apology and records the error on the row. Creation is the only write
-  docs0 makes (`issueCreate`, `POST /cards`).
+  tools0 makes (`issueCreate`, `POST /cards`).
 
 ## C8. Grain and Slack history (Phase 4)
 
@@ -170,12 +170,12 @@ channel, or a channel whose privacy cannot be determined, only ever gets shared 
 **Slack history (built).** Source `Slack history` (kind `SLACK`), using the bot token already in
 settings. The admin ticks channels on the Sources page; nothing is indexed until one is chosen.
 A public channel is joined if needed (`conversations.join`); a private channel must already have
-had docs0 invited, otherwise the page says "invite @docs0 to #name" and the run counts it skipped.
-Per channel, the last `docs0.slack-history.days` days (default 180) become one document per thread
+had tools0 invited, otherwise the page says "invite @tools0 to #name" and the run counts it skipped.
+Per channel, the last `tools0.slack-history.days` days (default 180) become one document per thread
 (`thread:<channel>:<root_ts>`, root plus replies) and one per channel per UTC day for messages
 outside threads (`day:<channel>:<yyyy-mm-dd>`), as lines like `[2026-11-02 10:15] Priya: text` with
 mentions resolved to names, links as `text (url)` and entities decoded. Joins/leaves and other
-non-conversation messages and docs0's own messages are skipped; file titles are included as text; the
+non-conversation messages and tools0's own messages are skipped; file titles are included as text; the
 current content is re-rendered each time, so deleted messages disappear. The first run of each UTC day
 reads the whole window; the runs in between read from the last clean run minus a day and re-read
 threads whose latest activity is newer than the stored document. Slack rate limits (HTTP 429) are
@@ -186,11 +186,11 @@ counted and never aborts the run. DMs and group DMs are never indexed.
 
 **Grain (built).** Source `Grain` (kind `GRAIN`, shared knowledge, assumed by the owner). The admin
 pastes a Grain access token (a workspace token sees every recording of the workspace, a personal token
-only the user's own) on the Sources page. docs0 tests it once with `GET /token-info`, stores it only if
+only the user's own) on the Sources page. tools0 tests it once with `GET /token-info`, stores it only if
 Grain accepts it, AES-256-GCM encrypted like Linear's key, and shows the account name the test returned.
 The page has Check access (count of recordings in the window, capped at 2,000), Sync now, the last five
-runs and Disconnect. Only recordings that started in the last `DOCS0_GRAIN_HISTORY_DAYS` days
-(`docs0.grain.days`, default 365) are indexed; a recording that leaves the window or disappears from Grain
+runs and Disconnect. Only recordings that started in the last `TOOLS0_GRAIN_HISTORY_DAYS` days
+(`tools0.grain.days`, default 365) are indexed; a recording that leaves the window or disappears from Grain
 is marked deleted at the next sync. One document per recording (`recording:<id>`, title the recording
 title or `Meeting <date>`, mime `application/vnd.grain.recording`, owner the first recorder, modified time
 the recording's end time): labelled Date, Duration, Participants, Recorded by and Link, then the AI
@@ -200,13 +200,13 @@ only for recordings whose list-level time changed. A recording whose transcript 
 with what exists and looked at again at each sync for 7 days. Grain's rate limit (429 with `Retry-After`) is
 waited out a bounded number of times. A rejected token fails the run with "Grain rejected the access token.
 Reconnect Grain on the Sources page." and deletes nothing; one failing recording is counted and never aborts
-the run. Status page component `Grain`. docs0 only reads from Grain.
+the run. Status page component `Grain`. tools0 only reads from Grain.
 
 ## C9. Gmail (Phase 5)
 
 **Built.** Source `Gmail` (kind `GMAIL`, visibility `SHARED` at source level; **every document is
 restricted**). Each mailbox is private to its owner: mail is used only when every person who will see
-the answer is a principal of the document, in practice the owner's own DM with docs0.
+the answer is a principal of the document, in practice the owner's own DM with tools0.
 
 **Credential.** A Google *service account* key (JSON) pasted by the admin on the Sources page (domain-wide
 delegation is the only way an admin can connect every mailbox; the Drive flow stays OAuth). Validated as a
@@ -214,7 +214,7 @@ service-account key (`type`, `client_email`, `private_key` readable, numeric `cl
 AES-256-GCM encrypted, in `source_credential.encrypted_secret`. It is never logged, echoed or rendered: the
 page shows only the service account's email and client ID (with setup steps for the Workspace Admin console:
 Domain-wide delegation, scope `gmail.readonly`, plus `admin.directory.user.readonly` only for the directory
-import). docs0 is strictly read-only toward Gmail and the directory.
+import). tools0 is strictly read-only toward Gmail and the directory.
 
 **Mailboxes.** `source.config` = `{"mailboxes":[{"email","viewers":[...]}], "adminEmail": "..."}`. The admin
 types addresses (one per line, validated, must be on a domain) or gives an admin email and loads people from
@@ -230,7 +230,7 @@ library). Access tokens for `sub=<mailbox>` come from google-auth's `ServiceAcco
 waited out as `Retry-After` says, a bounded number of times. Errors are mapped to plain messages; nothing
 contains a key, token or URL.
 
-**Connector.** One document per thread from the last `docs0.gmail.days` days (`DOCS0_GMAIL_HISTORY_DAYS`,
+**Connector.** One document per thread from the last `tools0.gmail.days` days (`TOOLS0_GMAIL_HISTORY_DAYS`,
 default 90) matching `after:<epoch> -in:spam -in:trash -in:draft -category:promotions -category:social
 -category:forums`. `external_id` `gmail:<mailbox>:<threadId>`; title the subject (`(no subject)`); body the
 messages in order, each with From/To/Cc/Date then its text (plain preferred, else HTML converted; quoted
@@ -255,7 +255,7 @@ token endpoint is forced to Google's whatever a stored key says; key fields over
 
 ## C10. Proactive and insights (Phase 6)
 
-In opted-in channels docs0 offers an answer when it recognises a repeat question. It
+In opted-in channels tools0 offers an answer when it recognises a repeat question. It
 flags answers that rely on a stale document and lets an admin nudge the owner. Insights
 (a dashboard page and an optional weekly digest) report top themes, knowledge gaps and the
 stale documents people rely on; DM questions and questions from private or unknown-privacy channels (`conversation.channel_private` is not `false`) are only counted: never sent to the themes model, quoted or reflected in a label.
@@ -267,7 +267,7 @@ stale documents people rely on; DM questions and questions from private or unkno
   a subtype, an @mention, a DM or group DM, nor a message that already has replies; and only when it reads
   like a question (contains `?` or starts with a question word, 4 to 600 characters, not just a
   link).
-- Gates: monthly budget not used up, at most `DOCS0_PROACTIVE_MAX_PER_HOUR` offers per channel
+- Gates: monthly budget not used up, at most `TOOLS0_PROACTIVE_MAX_PER_HOUR` offers per channel
   per hour, two minutes between offers, a bounded number of judged messages per channel per hour, a
   channel is quiet for a day after a 👎 on one of its unprompted answers, and one `proactive_offer` row per
   message (never twice).
@@ -281,11 +281,11 @@ stale documents people rely on; DM questions and questions from private or unkno
   @mention). The answer is posted in a thread on the person's message under the lead line "This looks like
   something we've covered before. Here's what I found:", logged as an interaction (so reactions and
   follow-ups work) and linked from the offer. It is posted only when it is an ANSWER with sources and at least
-  medium confidence; otherwise docs0 says nothing (no status line, no apology) and the cost goes to `usage_log`.
+  medium confidence; otherwise tools0 says nothing (no status line, no apology) and the cost goes to `usage_log`.
   Any failure at any step means silence.
 
 **Stale documents.** After an answer that cites documents, each cited document whose `modified_at` is
-older than `DOCS0_STALE_DAYS` (default 365) is recorded in `stale_flag` (once per answer and document; private
+older than `TOOLS0_STALE_DAYS` (default 365) is recorded in `stale_flag` (once per answer and document; private
 documents are not recorded). The renderer, not the model, adds under the sources: ":hourglass: Based on a
 document last updated <month year>. It may be out of date." using the oldest stale cited document. On the
 Insights page an admin can press **Ask the owner to review**: the owner's email is resolved to a Slack user
@@ -299,7 +299,7 @@ as examples), knowledge gaps (UNKNOWN, LOW confidence or 👎; grouped by normal
 questions shown only as "N questions asked privately", private-source questions as "Question not shown (private
 source)"), stale documents people rely on, and repeat-question stats.
 
-**Weekly digest.** `@Scheduled` on `DOCS0_DIGEST_CRON` in `DOCS0_TIMEZONE`, posted to the channel stored in
+**Weekly digest.** `@Scheduled` on `TOOLS0_DIGEST_CRON` in `TOOLS0_TIMEZONE`, posted to the channel stored in
 `tenant_setting` (nothing until an admin picks one), once per week, skipped when the budget is used up;
 **Post digest now** posts at once. It holds totals, themes with counts, the top 5 gaps (public-channel questions
 only) and the top 5 stale documents; never DM text, asker ids, private-source content or private-channel questions.
@@ -318,9 +318,9 @@ one admin password, one configured tenant).
   global tenant.
 - A Slack workspace registry (`slack_installation`, bot token encrypted at rest) and a Slack client per tenant;
   events from an unregistered workspace are ignored.
-- Per-tenant monthly budget (`tenant.monthly_budget_usd`: NULL uses the global `DOCS0_MONTHLY_BUDGET_USD`, 0
+- Per-tenant monthly budget (`tenant.monthly_budget_usd`: NULL uses the global `TOOLS0_MONTHLY_BUDGET_USD`, 0
   means no budget at all and refuses every question; a company that installs itself starts with
-  `DOCS0_NEW_TENANT_BUDGET_USD`, default 5, the pilot tenant with the global default), and tenant suspension (questions refused politely, syncs and jobs skipped).
+  `TOOLS0_NEW_TENANT_BUDGET_USD`, default 5, the pilot tenant with the global default), and tenant suspension (questions refused politely, syncs and jobs skipped).
 - Composite foreign keys so the database refuses cross-tenant references, a full tenant-predicate audit, and a
   two-tenant test suite that proves isolation for search, answers, corrections, feedback, conversations,
   proactive answers, stale flags, insights, digest, costs, budgets, sync, credentials, the Slack registry,
@@ -328,9 +328,9 @@ one admin password, one configured tenant).
 - Not in 7a: there is still no way to *add* a tenant or its Slack workspace through the product (tenants and
   installations are created in code or SQL), and the only admin sign-in is the pilot's.
 
-**Phase 7b: self-serve onboarding (delivered).** Enabled by setting `DOCS0_SLACK_CLIENT_ID`,
-`DOCS0_SLACK_CLIENT_SECRET` and `DOCS0_SLACK_SIGNING_SECRET` (multi-tenant mode, which also wants a public https
-`DOCS0_PUBLIC_URL`); with them blank the pilot behaves exactly as before.
+**Phase 7b: self-serve onboarding (delivered).** Enabled by setting `TOOLS0_SLACK_CLIENT_ID`,
+`TOOLS0_SLACK_CLIENT_SECRET` and `TOOLS0_SLACK_SIGNING_SECRET` (multi-tenant mode, which also wants a public https
+`TOOLS0_PUBLIC_URL`); with them blank the pilot behaves exactly as before.
 
 - **Add to Slack.** `GET /slack/install` redirects to Slack's OAuth v2 page with the bot scopes (one list,
   `SlackScopes`, checked by a test against both manifests) and a single-use state bound to the browser session
@@ -346,12 +346,12 @@ one admin password, one configured tenant).
   parsed with the Slack SDK model classes and passed to the same `SlackGateway` methods the Socket Mode handlers
   call, which resolve the tenant by `team_id` (unknown or revoked: ignored). `url_verification` returns the
   challenge; Slack retries are dropped by event id and by the handlers' own de-duplication. Socket Mode runs only
-  when `DOCS0_SLACK_APP_TOKEN` and the bot token are set (the pilot) and `DOCS0_SLACK_TRANSPORT` is `socket` (the
+  when `TOOLS0_SLACK_APP_TOKEN` and the bot token are set (the pilot) and `TOOLS0_SLACK_TRANSPORT` is `socket` (the
   default); both transports may coexist in multi-tenant mode.
-- **Single-company HTTP transport (hosted, scale to zero).** `DOCS0_SLACK_TRANSPORT=http` with the bot token and
-  `DOCS0_SLACK_SIGNING_SECRET`: no Socket Mode; `/slack/events` and `/slack/interactions` serve the one company
+- **Single-company HTTP transport (hosted, scale to zero).** `TOOLS0_SLACK_TRANSPORT=http` with the bot token and
+  `TOOLS0_SLACK_SIGNING_SECRET`: no Socket Mode; `/slack/events` and `/slack/interactions` serve the one company
   (blank signing secret rejects everything); `/slack/install` and sign-in stay off unless multi-tenant mode is on. The
-  request is held open until the handler has finished, at most `DOCS0_SLACK_HOLD_OPEN_SECONDS` (default 270), because
+  request is held open until the handler has finished, at most `TOOLS0_SLACK_HOLD_OPEN_SECONDS` (default 270), because
   work after the response is frozen on request-based CPU; Slack's retries and duplicates of an event in flight get 200
   at once. An event from the not-yet-registered pilot workspace registers it on demand instead of being dropped.
   Status: `events over HTTP (signing secret set)`, OFF without the token or secret, DOWN when registration fails.
@@ -367,11 +367,11 @@ one admin password, one configured tenant).
   machine), and only a request that starts a flow creates a session.
   Browsers without a session are redirected to `/admin/login`, other clients get 401, and the pilot's loopback
   shortcut is off (in the pilot it also requires a `localhost`, `127.0.0.1` or `[::1]` Host header; set
-  `DOCS0_ADMIN_PASSWORD` otherwise). A suspended tenant's admins see only a suspended page. The session's tenant is the only tenant
+  `TOOLS0_ADMIN_PASSWORD` otherwise). A suspended tenant's admins see only a suspended page. The session's tenant is the only tenant
   any admin page or form can touch.
 - **Landing page and Start.** `/` is a public landing page with **Add to Slack** and **Sign in**, and `/health`
   returns only `{"status":"UP"}`. `GET /admin/start` is the company's checklist (Slack connected, each source's
-  status with a link, inviting docs0, a sample question, the budget) and manages up to 20 admin emails.
+  status with a link, inviting tools0, a sample question, the budget) and manages up to 20 admin emails.
 - **Links and unfurling.** A link in a model-written answer stays a link only when it is https and leads to the
   host of a cited document or to `slack.com`; any other URL is shown as code text. Posted messages set
   `unfurl_links` and `unfurl_media` to false (`chat.update` has no such option).

@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>docs0 corrections</title>
+  <title>tools0 corrections</title>
   <th:block th:replace="~{admin/fragments :: styles}"></th:block>
 </head>
 <body>
 <main>
   <nav th:replace="~{admin/fragments :: nav('corrections')}"></nav>
   <h1>Corrections</h1>
-  <p class="sub">What people said docs0 got wrong in <span th:text="${tenantName}">tenant</span>. Only approved
+  <p class="sub">What people said tools0 got wrong in <span th:text="${tenantName}">tenant</span>. Only approved
     corrections change its answers.</p>
 
   <div class="card msg notice" th:if="${notice != null}" th:text="${notice}">notice</div>
@@ -36,9 +36,9 @@
           <span class="badge" th:if="${p.dm}">DM</span>
           <span class="sub">said, on <span th:text="${p.when}">time</span>:</span></p>
         <p><span class="label">Question</span><span th:text="${p.question}">question</span></p>
-        <p th:if="${p.redacted}" class="private-notice"><span class="label">docs0 answered</span><i th:text="${privateNotice}">notice</i></p>
+        <p th:if="${p.redacted}" class="private-notice"><span class="label">tools0 answered</span><i th:text="${privateNotice}">notice</i></p>
         <details th:if="${!p.redacted and !p.answer.isEmpty()}">
-          <summary><span class="label">docs0 answered</span><span th:text="${p.answerPreview}">answer</span></summary>
+          <summary><span class="label">tools0 answered</span><span th:text="${p.answerPreview}">answer</span></summary>
           <div class="quote" th:text="${p.answer}">full answer</div>
         </details>
         <form method="post" th:action="@{/admin/corrections/{id}/approve(id=${p.id})}">
@@ -63,9 +63,9 @@
         <p><b th:text="${u.asker}">U123</b> asked on <span th:text="${u.when}">time</span>
           <span class="badge"><span th:text="${u.thumbsDown}">1</span> &#128078;</span></p>
         <p><span class="label">Question</span><span th:text="${u.question}">question</span></p>
-        <p th:if="${u.redacted}" class="private-notice"><span class="label">docs0 answered</span><i th:text="${privateNotice}">notice</i></p>
+        <p th:if="${u.redacted}" class="private-notice"><span class="label">tools0 answered</span><i th:text="${privateNotice}">notice</i></p>
         <details th:if="${!u.redacted and !u.answer.isEmpty()}">
-          <summary><span class="label">docs0 answered</span>Show the answer</summary>
+          <summary><span class="label">tools0 answered</span>Show the answer</summary>
           <div class="quote" th:text="${u.answer}">answer</div>
         </details>
         <p th:if="${!u.redacted and !u.sources.isEmpty()}"><span class="label">Cited</span>

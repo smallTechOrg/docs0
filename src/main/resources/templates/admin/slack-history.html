@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="utf-8"><title>docs0 Slack history section</title></head>
+<head><meta charset="utf-8"><title>tools0 Slack history section</title></head>
 <body>
 <!-- The Slack history section of the Sources page: choose channels, check access, sync. -->
 <th:block th:fragment="slack(p)">
@@ -9,7 +9,7 @@
   <!-- No bot token -->
   <div class="card pad" th:if="${p.state == 'off'}" id="slack-off">
     <p><b>Slack is not connected.</b></p>
-    <p>Add <code>DOCS0_SLACK_BOT_TOKEN</code> to the <code>.env</code> file and restart docs0. The README has the
+    <p>Add <code>TOOLS0_SLACK_BOT_TOKEN</code> to the <code>.env</code> file and restart tools0. The README has the
       steps for creating the Slack app.</p>
   </div>
 
@@ -24,7 +24,7 @@
     </div>
 
     <div class="card msg error" th:if="${p.error != null}" id="slack-error" th:text="${p.error}">error</div>
-    <div class="card msg error" th:if="${p.emailWarning}" id="slack-email-warning">docs0 cannot read email
+    <div class="card msg error" th:if="${p.emailWarning}" id="slack-email-warning">tools0 cannot read email
       addresses yet, so people are matched by Slack user id only. This works, but add the
       <code>users:read.email</code> scope to the Slack app and reinstall it to match by email too. The README
       has the steps.</div>
@@ -33,8 +33,8 @@
     <form method="post" action="/admin/sources/slack/channels" th:if="${p.channels != null}">
       <input type="hidden" name="_csrf" th:value="${csrf}">
       <div class="card" id="slack-choices">
-        <div class="empty" th:if="${p.channels.isEmpty()}">docs0 cannot see any channels yet. Public channels
-          show up here; for a private one, invite docs0 to it first.</div>
+        <div class="empty" th:if="${p.channels.isEmpty()}">tools0 cannot see any channels yet. Public channels
+          show up here; for a private one, invite tools0 to it first.</div>
         <label class="row" th:each="c : ${p.channels}" style="cursor:pointer">
           <input type="checkbox" name="choice" th:value="${c.id}" th:checked="${c.chosen}">
           <span class="name"><span th:if="${c.isPrivate}" title="Private channel">🔒 </span>#<span th:text="${c.name}">general</span></span>
@@ -46,13 +46,13 @@
     </form>
     <p class="sub" style="margin-top:8px">Nothing is indexed until you tick at least one. 🔒 Private channels are
       indexed too, but their messages are only used in answers shown to people who are all in that channel. To
-      include a private channel, invite docs0 to it first (<code>/invite @docs0</code>).</p>
+      include a private channel, invite tools0 to it first (<code>/invite @tools0</code>).</p>
 
     <h3 style="padding-left:0;margin-top:16px">Sync</h3>
     <div class="card" id="slack-sync">
       <div class="row">
         <div class="detail" th:if="${p.syncRunning}"><b class="OFF">Sync running…</b> This page refreshes by itself.</div>
-        <div class="detail" th:if="${!p.syncRunning}">docs0 syncs by itself every few minutes. Check access
+        <div class="detail" th:if="${!p.syncRunning}">tools0 syncs by itself every few minutes. Check access
           shows how much it can read from each chosen channel.</div>
         <div class="actions" th:if="${!p.syncRunning}">
           <form method="post" action="/admin/sources/slack/check">

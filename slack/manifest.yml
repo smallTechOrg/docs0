@@ -1,10 +1,10 @@
-# Slack app manifest for docs0.
+# Slack app manifest for tools0.
 # Create the app: https://api.slack.com/apps -> Create New App -> From a manifest -> paste this file.
 # Then: Basic Information -> App-Level Tokens -> generate a token with the scope
-# connections:write (this is DOCS0_SLACK_APP_TOKEN, starts with xapp-), and
-# Install App -> install to the workspace (the Bot User OAuth Token is DOCS0_SLACK_BOT_TOKEN, starts with xoxb-).
+# connections:write (this is TOOLS0_SLACK_APP_TOKEN, starts with xapp-), and
+# Install App -> install to the workspace (the Bot User OAuth Token is TOOLS0_SLACK_BOT_TOKEN, starts with xoxb-).
 display_information:
-  name: docs0
+  name: tools0
   description: Answers questions from your company's docs, with sources.
   background_color: "#1f2937"
 features:
@@ -13,7 +13,7 @@ features:
     messages_tab_enabled: true
     messages_tab_read_only_enabled: false
   bot_user:
-    display_name: docs0
+    display_name: tools0
     always_online: true
 oauth_config:
   scopes:

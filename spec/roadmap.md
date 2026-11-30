@@ -8,11 +8,11 @@ root.
 - **Goal.** A Spring Boot app that boots with no credentials, connects to Postgres, runs
   migrations and serves `/health`.
 - **Gate.** `./mvnw -q verify` then `./mvnw spring-boot:run` and
-  `curl -sf localhost:$DOCS0_PORT/health` returns `"status":"UP"`.
+  `curl -sf localhost:$TOOLS0_PORT/health` returns `"status":"UP"`.
 
 ## Phase 1 — Drive answers in Slack
 
-- **Goal.** @docs0 answers from indexed Google Drive docs with links and quoted snippets,
+- **Goal.** @tools0 answers from indexed Google Drive docs with links and quoted snippets,
   in a thread with follow-ups.
 - **Slices (disjoint paths).**
   1. *Knowledge + Drive sync* — `knowledge/`, `source/`, `source/drive/`, migration for
@@ -29,7 +29,7 @@ root.
   non-zero document count, and one real question through `AgentService` returns an
   answer with at least one verified citation.
 - **User test.** On the Sources page: connect Google Drive, pick a folder, sync now.
-  In Slack: @docs0 with a question whose answer is in a Drive doc; check
+  In Slack: @tools0 with a question whose answer is in a Drive doc; check
   the link and quote; ask a follow-up in the thread without @; DM it; ask something
   that is not in any doc.
 - **Deferred.** Everything in Phases 2–7. The status page is read-only and unprotected
@@ -46,10 +46,10 @@ root.
 
 ## Phase 3 — Linear and Trello
 
-- **Goal.** Answers draw on Linear and Trello; docs0 can create an issue or card on
+- **Goal.** Answers draw on Linear and Trello; tools0 can create an issue or card on
   request. Capability C7.
 - **Gate.** `./mvnw -q verify`; live sync of both tools prints non-zero counts.
-- **User test.** Ask the status of a known issue; ask docs0 to file one.
+- **User test.** Ask the status of a known issue; ask tools0 to file one.
 
 ## Phase 4 — Grain and Slack history, audience-aware access
 
@@ -63,7 +63,7 @@ root.
 
 - **Goal.** Per-owner mail knowledge via domain-wide delegation. Capability C9.
 - **Gate.** `./mvnw -q verify`; live sync of one mailbox.
-- **User test.** DM docs0 about an email only you received; a colleague asks the same
+- **User test.** DM tools0 about an email only you received; a colleague asks the same
   and gets nothing from your mail.
 
 ## Phase 6 — Proactive and insights
