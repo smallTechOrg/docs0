@@ -201,7 +201,10 @@ public class ProactiveResponder {
             log.warn("Repeat-question judge failed: tenant={} error={}", tenantId, e.getClass().getName());
             return false;
         }
-        BigDecimal cost = settings == null ? BigDecimal.ZERO : settings.cost(turn.inputTokens(), turn.outputTokens());
+        BigDecimal cost = llm.costOf(turn.inputTokens(), turn.outputTokens());
+        if (cost == null) {
+            cost = settings == null ? BigDecimal.ZERO : settings.cost(turn.inputTokens(), turn.outputTokens());
+        }
         usage.record(tenantId, UsageLog.PROACTIVE_JUDGE, turn.inputTokens(), turn.outputTokens(), cost);
         for (ToolCall call : turn.toolCalls()) {
             if (TOOL.equals(call.name()) && call.input() != null && call.input().get("same") instanceof Boolean same) {

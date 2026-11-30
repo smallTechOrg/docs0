@@ -147,7 +147,8 @@ public class ThemeService {
     private record Q(long id, String text) {}
 
     private Result compute(long tenantId, int days) {
-        if (props.anthropic() == null || !props.anthropic().configured()) {
+        Boolean ready = llm.ready();
+        if (ready != null ? !ready : props.anthropic() == null || !props.anthropic().configured()) {
             return new Result(Status.NOT_CONFIGURED, List.of(), null, 0, false);
         }
         if (budget.exhausted(tenantId)) {
@@ -214,7 +215,10 @@ public class ThemeService {
             log.warn("Themes could not be worked out: tenant={} error={}", tenantId, e.getClass().getName());
             return new Result(Status.FAILED, List.of(), null, 0, false);
         }
-        BigDecimal cost = props.anthropic().cost(turn.inputTokens(), turn.outputTokens());
+        BigDecimal cost = llm.costOf(turn.inputTokens(), turn.outputTokens());
+        if (cost == null) {
+            cost = props.anthropic() == null ? BigDecimal.ZERO : props.anthropic().cost(turn.inputTokens(), turn.outputTokens());
+        }
         usage.record(tenantId, UsageLog.THEMES, turn.inputTokens(), turn.outputTokens(), cost);
 
         List<Theme> themes = parse(turn, quotable);

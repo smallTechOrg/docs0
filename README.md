@@ -38,6 +38,13 @@ Set `DOCS0_ANTHROPIC_API_KEY`. The default model is `claude-sonnet-5-5`.
 `DOCS0_MONTHLY_BUDGET_USD` is a hard monthly cap: docs0 stops answering once the logged
 cost of the month's answers reaches it.
 
+**Another model, switched on the fly.** The **Model** admin page (operator password only) switches the whole
+deployment to any OpenAI-compatible Chat Completions endpoint (OpenAI, OpenRouter, Groq, Together, Ollama,
+vLLM, LiteLLM, ...): base URL, model, API key (stored encrypted, so `DOCS0_ENCRYPTION_KEY` must be set) and
+prices per million tokens for the budget. **Test the endpoint without saving** makes one small tool call
+first; the model must support tool (function) calling. Every process, the Cloud Run jobs included, picks a
+change up within 15 seconds, with no redeploy. Choosing Anthropic again goes back to the key above.
+
 ### 2. Slack app
 
 1. Go to <https://api.slack.com/apps> → **Create New App** → **From a manifest**, pick

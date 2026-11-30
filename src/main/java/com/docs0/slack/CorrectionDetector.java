@@ -80,7 +80,10 @@ public class CorrectionDetector {
             log.warn("Reply could not be classified: error={}", e.getClass().getName());
             return Optional.empty();
         }
-        BigDecimal cost = settings == null ? BigDecimal.ZERO : settings.cost(turn.inputTokens(), turn.outputTokens());
+        BigDecimal cost = llm.costOf(turn.inputTokens(), turn.outputTokens());
+        if (cost == null) {
+            cost = settings == null ? BigDecimal.ZERO : settings.cost(turn.inputTokens(), turn.outputTokens());
+        }
         for (ToolCall call : turn.toolCalls()) {
             if (TOOL.equals(call.name()) && call.input() != null) {
                 String kind = String.valueOf(call.input().get("kind")).strip().toLowerCase(Locale.ROOT);

@@ -4,7 +4,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The network edge to the language model. The real implementation talks to Anthropic;
+ * The network edge to the language model. The real implementation routes to Anthropic or to an OpenAI-compatible
+ * endpoint, whichever the operator chose;
  * tests substitute a scripted fake. Nothing outside the implementation sees SDK types.
  */
 public interface LlmClient {
@@ -18,6 +19,24 @@ public interface LlmClient {
      * {@link LlmException} when the call fails.
      */
     LlmTurn oneShot(String systemPrompt, String userText, ToolSpec tool);
+
+    /**
+     * Cost in USD of these tokens at the active provider's prices, or null when this client does not know (callers
+     * then fall back to the Anthropic prices from the environment).
+     */
+    default java.math.BigDecimal costOf(long inputTokens, long outputTokens) {
+        return null;
+    }
+
+    /** The active model's name for status pages, or null when this client does not know. */
+    default String activeModel() {
+        return null;
+    }
+
+    /** Whether a model is configured, or null when this client does not know. */
+    default Boolean ready() {
+        return null;
+    }
 
     /** One conversation. The session keeps the message history; each call is one model turn. */
     interface LlmSession {

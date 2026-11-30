@@ -23,14 +23,13 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import org.springframework.stereotype.Component;
 
 /**
  * Anthropic Messages API (non-beta, non-streaming). The session owns the SDK message list
  * and appends every assistant response back unchanged, thinking blocks included, which
  * the model requires when a tool loop continues.
  */
-@Component
+
 public class AnthropicLlmClient implements LlmClient {
 
     static final long MAX_TOKENS = 16000L;

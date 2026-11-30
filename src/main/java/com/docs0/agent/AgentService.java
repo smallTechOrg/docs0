@@ -84,13 +84,14 @@ public class AgentService implements Agent, StatusContributor {
 
     @Override
     public boolean available() {
-        return settings != null && settings.configured();
+        Boolean ready = llm.ready();
+        return ready != null ? ready : settings != null && settings.configured();
     }
 
     @Override
     public ComponentStatus status(long tenantId) {
         return available()
-                ? ComponentStatus.up(COMPONENT, settings.model())
+                ? ComponentStatus.up(COMPONENT, llm.activeModel() != null ? llm.activeModel() : settings.model())
                 : ComponentStatus.off(COMPONENT, "no API key configured");
     }
 
@@ -116,7 +117,7 @@ public class AgentService implements Agent, StatusContributor {
     }
 
     private AgentResult loop(AgentRequest request, Run run) {
-        int maxSteps = Math.max(1, settings.maxSteps());
+        int maxSteps = Math.max(1, settings == null || settings.maxSteps() <= 0 ? 12 : settings.maxSteps());
         List<LlmClient.ToolSpec> specs = new ArrayList<>(KnowledgeTools.SPECS);
         specs.addAll(actions.specs(request.tenantId()));
         LlmSession session = llm.start(SystemPrompt.TEXT, specs);
@@ -345,6 +346,10 @@ public class AgentService implements Agent, StatusContributor {
         }
 
         private BigDecimal cost() {
+            BigDecimal routed = llm.costOf(inputTokens, outputTokens);
+            if (routed != null) {
+                return routed;
+            }
             return settings == null ? BigDecimal.ZERO : settings.cost(inputTokens, outputTokens);
         }
     }

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>docs0 model</title>
+  <th:block th:replace="~{admin/fragments :: styles}"></th:block>
+</head>
+<body>
+<main>
+  <nav th:replace="~{admin/fragments :: nav('model')}"></nav>
+  <h1>Model</h1>
+  <p class="sub">Which AI model answers questions, for every workspace on this deployment.</p>
+
+  <div class="card pad msg notice" th:if="${notice}" th:text="${notice}">Saved.</div>
+  <div class="card pad msg error" th:if="${error}" th:text="${error}">Something went wrong.</div>
+
+  <div class="card pad">
+    <p>In use now: <b th:text="${inUse != null ? inUse : 'nothing configured'}">claude-sonnet-5-5</b></p>
+    <p class="sub" th:if="${changedAt != null}">Last changed <span th:text="${changedAt}"></span>
+      <span th:if="${current.updatedBy != null}" th:text="${'by ' + current.updatedBy}"></span>.</p>
+    <p class="sub" th:unless="${canEdit}">Only the operator (password sign-in) can change this.</p>
+  </div>
+
+  <form method="post" action="/admin/model" th:if="${canEdit}">
+    <input type="hidden" name="_csrf" th:value="${csrf}">
+    <h2>Provider</h2>
+    <div class="card">
+      <label class="row" style="cursor:pointer">
+        <input type="radio" name="provider" value="anthropic" th:checked="${current.provider == 'anthropic'}">
+        <span class="name">Anthropic</span>
+        <span class="detail" th:text="${anthropicConfigured ? anthropicModel + ', key and prices from the environment' : 'no DOCS0_ANTHROPIC_API_KEY set'}">claude-sonnet-5-5</span>
+      </label>
+      <label class="row" style="cursor:pointer">
+        <input type="radio" name="provider" value="openai" th:checked="${current.provider == 'openai'}">
+        <span class="name">OpenAI-compatible endpoint</span>
+        <span class="detail">OpenAI, OpenRouter, Groq, Together, Ollama, vLLM, LiteLLM, ...</span>
+      </label>
+    </div>
+
+    <h2>OpenAI-compatible endpoint</h2>
+    <div class="card pad">
+      <p><label>Base URL<br>
+        <input type="url" name="baseUrl" style="width:100%" placeholder="https://api.openai.com/v1"
+               th:value="${current.baseUrl}"></label></p>
+      <p class="sub">docs0 calls <code>{base URL}/chat/completions</code>. The model must support tool (function) calling.</p>
+      <p><label>Model<br>
+        <input type="text" name="model" style="width:100%" placeholder="gpt-4.1-mini" th:value="${current.model}"></label></p>
+      <p><label>API key<br>
+        <input type="password" name="apiKey" style="width:100%" autocomplete="off"
+               th:placeholder="${current.hasKey ? 'stored' + (current.keyHint != null ? ' (ends in ' + current.keyHint + ')' : '') + ' — leave blank to keep it' : 'leave blank for a server that needs no key'}"></label></p>
+      <p th:if="${current.hasKey}"><label><input type="checkbox" name="clearKey" value="true"> Remove the stored key</label></p>
+      <p class="sub" th:unless="${canStoreKey}">DOCS0_ENCRYPTION_KEY is not set, so a key cannot be stored.</p>
+      <p><label>Price per million input tokens (USD)
+        <input type="text" name="inputPrice" size="8" th:value="${current.inputPricePerMtok}"></label>
+        &nbsp; <label>output
+        <input type="text" name="outputPrice" size="8" th:value="${current.outputPricePerMtok}"></label></p>
+      <p class="sub">Prices feed the monthly budget on the Costs page. At 0 this model's use is not counted.</p>
+    </div>
+
+    <p style="margin-top:12px">
+      <button class="primary" type="submit" name="action" value="save">Save</button>
+      <button type="submit" name="action" value="test">Test the endpoint without saving</button>
+    </p>
+  </form>
+</main>
+</body>
+</html>
