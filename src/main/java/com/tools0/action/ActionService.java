@@ -122,7 +122,7 @@ public class ActionService {
     }
 
     /** Linear's numbers: 1 urgent, 2 high, 3 medium, 4 low. No priority or none: left unset. */
-    static Integer priorityNumber(String priority) {
+    public static Integer priorityNumber(String priority) {
         if (priority == null) {
             return null;
         }

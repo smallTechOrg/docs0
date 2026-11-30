@@ -156,7 +156,9 @@ public class SourcesController {
         try {
             List<SelectedFolder> selected = new ArrayList<>();
             for (Folder folder : chosen) {
-                selected.add(new SelectedFolder(folder, counts.describe(tenantId, folder.id())));
+                // Counting walks the whole folder in Drive (slow on a large folder, and the cache is lost whenever
+                // Cloud Run scales to zero): the page shows a remembered count or loads it afterwards.
+                selected.add(new SelectedFolder(folder, counts.cached(tenantId, folder.id())));
             }
             model.addAttribute("selected", selected);
             List<Section> sections = new ArrayList<>();
@@ -181,6 +183,22 @@ public class SourcesController {
             model.addAttribute("driveError", driveError(e));
         }
         return "sources";
+    }
+
+    /** The file count of one chosen folder, fetched by the page after it has loaded. Plain text. */
+    @GetMapping(value = PAGE + "/folder-count", produces = "text/plain;charset=UTF-8")
+    @org.springframework.web.bind.annotation.ResponseBody
+    public org.springframework.http.ResponseEntity<String> folderCount(AdminPrincipal admin,
+            @RequestParam("id") String folderId) {
+        long tenantId = admin.tenantId();
+        if (connection.folders(tenantId).stream().noneMatch(f -> f.id().equals(folderId))) {
+            return org.springframework.http.ResponseEntity.notFound().build();
+        }
+        try {
+            return org.springframework.http.ResponseEntity.ok(counts.describe(tenantId, folderId) + " tools0 can read");
+        } catch (IOException | RuntimeException e) {
+            return org.springframework.http.ResponseEntity.ok("could not be checked: " + driveError(e));
+        }
     }
 
     @GetMapping(PAGE + "/google/connect")

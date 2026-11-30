@@ -18,7 +18,7 @@ public class FolderCounts {
 
     /** The walk stops here; the page then shows "2,000+". */
     static final int CAP = 2000;
-    private static final Duration KEEP = Duration.ofMinutes(2);
+    private static final Duration KEEP = Duration.ofMinutes(10);
 
     private record Key(long tenantId, String folderId) {}
 
@@ -38,6 +38,19 @@ public class FolderCounts {
         if (counted == null || counted.at().plus(KEEP).isBefore(Instant.now())) {
             counted = new Counted(drive.countIndexableFiles(tenantId, folderId, CAP), Instant.now());
             cache.put(key, counted);
+        }
+        int files = counted.files();
+        if (files >= CAP) {
+            return String.format("%,d+ files", CAP);
+        }
+        return files == 1 ? "1 file" : String.format("%,d files", files);
+    }
+
+    /** The remembered description, or null when the folder has not been counted recently. Never calls Drive. */
+    public String cached(long tenantId, String folderId) {
+        Counted counted = cache.get(new Key(tenantId, folderId));
+        if (counted == null || counted.at().plus(KEEP).isBefore(Instant.now())) {
+            return null;
         }
         int files = counted.files();
         if (files >= CAP) {

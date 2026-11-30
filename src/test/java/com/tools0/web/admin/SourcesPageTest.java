@@ -124,8 +124,13 @@ class SourcesPageTest extends IntegrationTest {
         assertThat(html).contains("id=\"connected\"").contains("Connected as <b>asha@example.com</b>");
         assertThat(html).doesNotContain("id=\"not-connected\"");
         String selection = section(html, "selection");
-        assertThat(selection).contains(">Main<").contains("2 files tools0 can read")
-                .contains(">HR<").contains("0 files tools0 can read").contains("Remove");
+        // Counting walks Drive, so the page does not wait for it: the counts load afterwards.
+        assertThat(selection).contains(">Main<").contains(">HR<").contains("counting files…")
+                .contains("data-folder=\"main\"").contains("Remove");
+        assertThat(page("/admin/sources/folder-count?id=main")).isEqualTo("2 files tools0 can read");
+        assertThat(page("/admin/sources/folder-count?id=hr")).isEqualTo("0 files tools0 can read");
+        assertThat(section(page("/admin/sources"), "selection")).contains("2 files tools0 can read")
+                .contains("0 files tools0 can read").doesNotContain("counting files");
         assertThat(section(html, "browse-my-drive")).contains("My Drive").contains(">HR<").contains(">Main<")
                 .contains("href=\"/admin/sources?p=hr%7CHR\"").contains("Added").doesNotContain(">Finance<");
         assertThat(section(html, "browse-shared-with-me")).contains("Shared with me").contains(">Finance<")
@@ -176,7 +181,7 @@ class SourcesPageTest extends IntegrationTest {
 
         for (String url : new String[] {"/admin/sources", "/admin/sources?p=evil%7C%3Cscript%3Ealert(1)%3C%2Fscript%3E"}) {
             String html = page(url);
-            assertThat(html).doesNotContain("<script").doesNotContain("\"R&D\"");
+            assertThat(html).doesNotContain("<script>alert").doesNotContain("\"R&D\"");
             assertThat(html).contains("&lt;script&gt;alert(1)&lt;/script&gt;");
         }
         assertThat(page("/admin/sources")).contains("&lt;script&gt;alert(1)&lt;/script&gt; &quot;R&amp;D&quot; &#39;x&#39;");
@@ -193,9 +198,8 @@ class SourcesPageTest extends IntegrationTest {
         connection.addFolder(tenant.id(), new Folder(FakeDriveClient.MAIN, "Main"));
         drive.put("one", "One", "text/plain", T0, "");
 
-        String selection = section(page("/admin/sources"), "selection");
-
-        assertThat(selection).contains("2,000+ files tools0 can read").contains("1 file tools0 can read");
+        assertThat(page("/admin/sources/folder-count?id=big")).isEqualTo("2,000+ files tools0 can read");
+        assertThat(page("/admin/sources/folder-count?id=main")).isEqualTo("1 file tools0 can read");
     }
 
     @Test
@@ -209,7 +213,7 @@ class SourcesPageTest extends IntegrationTest {
         assertThat(section(html, "drive-error")).contains(RECONNECT);
         assertThat(html).doesNotContain("Exception").doesNotContain("at com.tools0");
         // Still usable: the account, the selection, reconnect and disconnect.
-        assertThat(html).contains("asha@example.com").contains(">Main<").contains("not checked")
+        assertThat(html).contains("asha@example.com").contains(">Main<").contains("counting files…")
                 .contains("Reconnect").contains("Disconnect").doesNotContain("id=\"browse-my-drive\"");
     }
 
@@ -556,6 +560,14 @@ class SourcesPageTest extends IntegrationTest {
         return mvc.perform(get("/admin/sources/google/callback").session(session)
                         .param("state", state).param("code", code))
                 .andExpect(status().isFound()).andExpect(redirectedUrl("/admin/sources")).andReturn();
+    }
+
+    @Test
+    void theFolderCountOnlyAnswersForAChosenFolder() throws Exception {
+        connect();
+        drive.folder("hr", "HR", DriveClient.MY_DRIVE);
+        mvc.perform(get("/admin/sources/folder-count").param("id", "hr").session(session))
+                .andExpect(status().isNotFound());
     }
 
     private String page(String url) throws Exception {

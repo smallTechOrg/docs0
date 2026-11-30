@@ -48,11 +48,11 @@ public class DocsTools {
     /** A tool's outcome: a structured result, or an error message for {@code isError: true}. */
     public record Outcome(Map<String, Object> result, String error) {
 
-        static Outcome ok(Map<String, Object> result) {
+        public static Outcome ok(Map<String, Object> result) {
             return new Outcome(result, null);
         }
 
-        static Outcome fail(String error) {
+        public static Outcome fail(String error) {
             return new Outcome(null, error);
         }
     }
@@ -65,10 +65,12 @@ public class DocsTools {
     private final CorrectionRepository corrections;
     private final BudgetService budget;
     private final TenantService tenants;
+    private final ToolActions actions;
+    private final com.tools0.stale.StaleDocs staleDocs;
 
     public DocsTools(Agent agent, KnowledgeSearch knowledge, ConversationRepository conversations,
             InteractionRepository interactions, FeedbackRepository feedback, CorrectionRepository corrections,
-            BudgetService budget, TenantService tenants) {
+            BudgetService budget, TenantService tenants, ToolActions actions, com.tools0.stale.StaleDocs staleDocs) {
         this.agent = agent;
         this.knowledge = knowledge;
         this.conversations = conversations;
@@ -77,11 +79,19 @@ public class DocsTools {
         this.corrections = corrections;
         this.budget = budget;
         this.tenants = tenants;
+        this.actions = actions;
+        this.staleDocs = staleDocs;
     }
 
     // ---- tools/list ----
 
     public List<Map<String, Object>> definitions() {
+        List<Map<String, Object>> all = new ArrayList<>(knowledgeDefinitions());
+        all.addAll(actions.definitions());
+        return all;
+    }
+
+    private List<Map<String, Object>> knowledgeDefinitions() {
         Map<String, Object> audience = obj(
                 "type", "object",
                 "description", "Who will see the result. Set by the calling application, not by a model: every human "
@@ -104,30 +114,33 @@ public class DocsTools {
                                 + "is found.",
                         obj("question", obj("type", "string"), "audience", audience, "conversation", conversation,
                                 "asker_slack_id", obj("type", "string")),
-                        List.of("question")),
+                        List.of("question"), true),
                 tool("search_docs", "Keyword search over smallTech's documents. Returns titles, links and snippets.",
                         obj("query", obj("type", "string"), "audience", audience,
                                 "limit", obj("type", "integer", "minimum", 1, "maximum", 20)),
-                        List.of("query")),
+                        List.of("query"), true),
                 tool("read_document", "Read the text of one document found with search_docs.",
                         obj("document_id", obj("type", "integer"), "audience", audience,
                                 "max_chars", obj("type", "integer", "minimum", 100, "maximum", MAX_READ_CHARS)),
-                        List.of("document_id")),
+                        List.of("document_id"), true),
                 tool("record_feedback", "Record a thumbs up or down from a person on an answer from ask_docs.",
                         obj("interaction_id", obj("type", "integer"), "slack_user_id", obj("type", "string"),
                                 "rating", obj("type", "string", "enum", List.of("up", "down"))),
-                        List.of("interaction_id", "slack_user_id", "rating")),
+                        List.of("interaction_id", "slack_user_id", "rating"), false),
                 tool("submit_correction", "Send a person's correction of an answer to the review queue. Only "
                                 + "corrections an admin approves change future answers.",
                         obj("interaction_id", obj("type", "integer"), "author_slack_id", obj("type", "string"),
                                 "author_name", obj("type", "string"), "correction", obj("type", "string")),
-                        List.of("interaction_id", "author_slack_id", "correction")));
+                        List.of("interaction_id", "author_slack_id", "correction"), false));
     }
 
-    private static Map<String, Object> tool(String name, String description, Map<String, Object> properties,
-            List<String> required) {
+    /** A tool definition. {@code readOnly}: MCP's readOnlyHint; a tool that changes something is not read-only. */
+    static Map<String, Object> tool(String name, String description, Map<String, Object> properties,
+            List<String> required, boolean readOnly) {
         return obj("name", name, "description", description,
-                "inputSchema", obj("type", "object", "properties", properties, "required", required));
+                "inputSchema", obj("type", "object", "properties", properties, "required", required),
+                "annotations", readOnly ? obj("readOnlyHint", true)
+                        : obj("readOnlyHint", false, "destructiveHint", false, "idempotentHint", false));
     }
 
     // ---- tools/call ----
@@ -140,7 +153,8 @@ public class DocsTools {
                 case "read_document" -> read(tenantId, args);
                 case "record_feedback" -> feedback(tenantId, args);
                 case "submit_correction" -> correction(tenantId, args);
-                default -> Outcome.fail("Unknown tool: " + name);
+                default -> ToolActions.NAMES.contains(name) ? actions.call(tenantId, name, args)
+                        : Outcome.fail("Unknown tool: " + name);
             };
         } catch (BadArgument e) {
             return Outcome.fail(e.getMessage());
@@ -175,12 +189,29 @@ public class DocsTools {
         // No conversation id and no requester: an MCP question cannot draft a Linear issue or Trello card.
         AgentResult result = agent.answer(new AgentRequest(tenantId, audience, question, history),
                 Agent.ProgressListener.NONE);
-        long interactionId = interactions.insert(tenantId, conversation.id(), asker, question, result, null);
+        // The log needs a person; an agent that does not say who asked is logged with an empty Slack id.
+        long interactionId = interactions.insert(tenantId, conversation.id(), asker == null ? "" : asker, question,
+                result, null);
 
+        // Cited documents not changed for a long time: the answer may be out of date (same rule as in Slack).
+        List<com.tools0.stale.StaleDocs.Stale> stale = result.kind() == Agent.Kind.ANSWER
+                ? staleDocs.staleAmong(tenantId, result.citations()) : List.of();
+        if (!stale.isEmpty()) {
+            staleDocs.record(tenantId, interactionId, stale);
+        }
+        Map<Long, java.time.Instant> staleById = new java.util.HashMap<>();
+        stale.forEach(x -> staleById.put(x.documentId(), x.modifiedAt()));
         List<Map<String, Object>> citations = new ArrayList<>();
         if (result.citations() != null) {
-            result.citations().forEach(c -> citations.add(obj("index", c.index(), "document_id", c.documentId(),
-                    "title", c.title(), "url", c.url(), "quote", c.quote())));
+            result.citations().forEach(c -> {
+                Map<String, Object> cite = obj("index", c.index(), "document_id", c.documentId(),
+                        "title", c.title(), "url", c.url(), "quote", c.quote());
+                if (staleById.containsKey(c.documentId())) {
+                    cite.put("last_modified", staleById.get(c.documentId()).toString());
+                    cite.put("stale", true);
+                }
+                citations.add(cite);
+            });
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("interaction_id", interactionId);
@@ -192,6 +223,11 @@ public class DocsTools {
         out.put("suggested_people", result.suggestedPeople() == null ? List.of() : result.suggestedPeople());
         out.put("used_restricted", result.usedRestricted());
         out.put("cost_usd", result.costUsd());
+        java.time.Instant oldest = com.tools0.stale.StaleDocs.oldest(stale);
+        if (oldest != null) {
+            out.put("stale_warning", "Some of these sources were last changed in "
+                    + com.tools0.stale.StaleDocs.month(oldest) + " and may be out of date.");
+        }
         if (result.error() != null) {
             out.put("error", "tools0 could not complete this answer.");
         }

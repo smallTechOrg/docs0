@@ -154,7 +154,8 @@ class McpServerTest extends IntegrationTest {
 
         var tools = rpc(token, "tools/list", "{}").getAsJsonObject("result").getAsJsonArray("tools");
         assertThat(tools.asList().stream().map(t -> t.getAsJsonObject().get("name").getAsString()))
-                .containsExactly("ask_docs", "search_docs", "read_document", "record_feedback", "submit_correction");
+                .contains("ask_docs", "search_docs", "read_document", "record_feedback", "submit_correction",
+                        "linear_create_issue", "trello_create_card");
 
         mvc.perform(post("/mcp").header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}")).andExpect(status().isAccepted());
@@ -210,6 +211,16 @@ class McpServerTest extends IntegrationTest {
 
         JsonObject bad = call("record_feedback", "{\"interaction_id\":999999,\"slack_user_id\":\"U1\",\"rating\":\"up\"}");
         assertThat(bad.get("isError").getAsBoolean()).isTrue();
+    }
+
+    @Test
+    void anAnswerFromALongUnchangedDocumentCarriesAnOutOfDateWarning() throws Exception {
+        jdbc.sql("UPDATE document SET modified_at = now() - interval '800 days' WHERE id = :d").param("d", shared).update();
+
+        JsonObject answer = call("ask_docs", "{\"question\":\"refund window?\"}").getAsJsonObject("structuredContent");
+
+        assertThat(answer.get("stale_warning").getAsString()).contains("may be out of date");
+        assertThat(answer.getAsJsonArray("citations").get(0).getAsJsonObject().get("stale").getAsBoolean()).isTrue();
     }
 
     @Test
