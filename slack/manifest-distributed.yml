@@ -1,16 +1,16 @@
-# Slack app manifest for docs0 serving several companies (the distributed app).
-# Same scopes and events as slack/manifest.yml, but Slack calls docs0 over HTTPS instead of Socket Mode.
+# Slack app manifest for tools0 serving several companies (the distributed app).
+# Same scopes and events as slack/manifest.yml, but Slack calls tools0 over HTTPS instead of Socket Mode.
 #
-# 1. Replace YOUR-DOMAIN with the host in DOCS0_PUBLIC_URL (it must be a public https URL).
+# 1. Replace YOUR-DOMAIN with the host in TOOLS0_PUBLIC_URL (it must be a public https URL).
 # 2. https://api.slack.com/apps -> Create New App -> From a manifest -> paste this file.
 # 3. Basic Information -> App Credentials: copy Client ID, Client Secret and Signing Secret into
-#    DOCS0_SLACK_CLIENT_ID, DOCS0_SLACK_CLIENT_SECRET and DOCS0_SLACK_SIGNING_SECRET.
+#    TOOLS0_SLACK_CLIENT_ID, TOOLS0_SLACK_CLIENT_SECRET and TOOLS0_SLACK_SIGNING_SECRET.
 # 4. Manage Distribution -> activate public distribution, so other workspaces can install it.
-# 5. "Sign in with Slack" (admins sign in to docs0 with it) asks for the openid, email and profile user scopes
+# 5. "Sign in with Slack" (admins sign in to tools0 with it) asks for the openid, email and profile user scopes
 #    when the person signs in. It needs no scope line in this file, only the redirect URL below
 #    (OAuth & Permissions -> Redirect URLs).
 display_information:
-  name: docs0
+  name: tools0
   description: Answers questions from your company's docs, with sources.
   background_color: "#1f2937"
 features:
@@ -19,7 +19,7 @@ features:
     messages_tab_enabled: true
     messages_tab_read_only_enabled: false
   bot_user:
-    display_name: docs0
+    display_name: tools0
     always_online: true
 oauth_config:
   redirect_urls:

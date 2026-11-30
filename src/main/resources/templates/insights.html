@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>docs0 insights</title>
+  <title>tools0 insights</title>
   <th:block th:replace="~{admin/fragments :: styles}"></th:block>
 </head>
 <body>
 <main>
   <nav th:replace="~{admin/fragments :: nav('insights')}"></nav>
   <h1>Insights</h1>
-  <p class="sub">What people ask <span th:text="${tenantName}">tenant</span>'s docs0, and where the docs fall short.
+  <p class="sub">What people ask <span th:text="${tenantName}">tenant</span>'s tools0, and where the docs fall short.
     Questions asked in direct messages are counted but never shown.</p>
 
   <div class="tabs" id="periods">
@@ -35,7 +35,7 @@
   <h2>Top themes</h2>
   <div class="card" id="themes">
     <div class="empty" th:if="${themeStatus == 'NO_QUESTIONS'}">No questions in this period yet.</div>
-    <div class="empty" th:if="${themeStatus == 'NOT_CONFIGURED'}">Themes need docs0's AI model to be connected.</div>
+    <div class="empty" th:if="${themeStatus == 'NOT_CONFIGURED'}">Themes need tools0's AI model to be connected.</div>
     <div class="empty" th:if="${themeStatus == 'OVER_BUDGET'}">This month's budget is used up, so themes are not worked out.</div>
     <div class="empty" th:if="${themeStatus == 'FAILED'}">Themes could not be worked out right now. Try again later.</div>
     <div class="empty" th:if="${themeStatus == 'OK' and themes.isEmpty()}">No clear themes yet.</div>
@@ -91,7 +91,7 @@
 
   <h2>Repeat questions</h2>
   <div class="card pad" id="repeat">
-    <p>docs0 offered an answer unprompted <b th:text="${totals.repeatAnswers}">0</b>
+    <p>tools0 offered an answer unprompted <b th:text="${totals.repeatAnswers}">0</b>
       <span th:text="${totals.repeatAnswers == 1 ? 'time' : 'times'}">times</span> in this period.</p>
     <p class="sub" th:if="${repeatDownPercent >= 0}"><span th:text="${repeatDownPercent}">0</span>% of them got a 👎.</p>
     <p class="sub"><a href="/admin/channels">Choose the channels</a> where it may do this.</p>
@@ -99,7 +99,7 @@
 
   <h2>Weekly digest</h2>
   <div class="card pad" id="digest">
-    <p>docs0 can post a short summary of the last 7 days to a channel every week (Monday morning by default).
+    <p>tools0 can post a short summary of the last 7 days to a channel every week (Monday morning by default).
       Nothing is posted until you choose a channel. It never includes direct-message questions, names of people
       who asked, or anything from private sources, and shows questions from public channels only.</p>
     <p class="sub" th:if="${digestChannel != ''}">Posting to <b th:text="${'#' + (digestChannelName != null ? digestChannelName : digestChannel)}">#general</b>.
@@ -121,7 +121,7 @@
       <input type="hidden" name="days" th:value="${days}">
       <button type="submit" th:disabled="${digestChannel == ''}">Post digest now</button>
     </form>
-    <p class="sub" style="margin-top:8px">docs0 must be in the channel to post. Invite it with <code>/invite @docs0</code>.</p>
+    <p class="sub" style="margin-top:8px">tools0 must be in the channel to post. Invite it with <code>/invite @tools0</code>.</p>
   </div>
 </main>
 </body>

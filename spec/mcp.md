@@ -1,14 +1,14 @@
-# docs0 as an MCP server (for Zer0)
+# tools0 as an MCP server (for Zer0)
 
-docs0 is becoming the documentation agent behind **Zer0**, the master agent that owns Slack and talks to
-every agent in the stack. Zer0 reaches docs0 over the **Model Context Protocol** (MCP).
+tools0 is becoming the documentation agent behind **Zer0**, the master agent that owns Slack and talks to
+every agent in the stack. Zer0 reaches tools0 over the **Model Context Protocol** (MCP).
 
 ## Transport
 
 - `POST /mcp`: Streamable HTTP, stateless, JSON responses only (no SSE stream, no session id). JSON-RPC 2.0
   methods: `initialize`, `notifications/initialized` (202, no body), `ping`, `tools/list`, `tools/call`.
   Batches are not supported. `GET /mcp` answers 405.
-- Protocol version: docs0 echoes the client's `protocolVersion` when it is one it knows
+- Protocol version: tools0 echoes the client's `protocolVersion` when it is one it knows
   (`2025-06-18`, `2025-03-26`), otherwise answers `2025-06-18`.
 - **Auth:** `Authorization: Bearer d0-mcp-…`. Each token belongs to one tenant, is created on the
   **Agents** admin page, is shown once, and is stored only as a SHA-256 hash. Missing or unknown token: HTTP
@@ -23,9 +23,9 @@ The caller (Zer0's code, not its model) says who will see the answer:
 "audience": { "members": [ { "slack_user_id": "U1", "email": "a@x.com" } ] }
 ```
 
-An empty or missing audience means **shared knowledge only**, exactly as for a public Slack channel. docs0
+An empty or missing audience means **shared knowledge only**, exactly as for a public Slack channel. tools0
 trusts the audience the token holder sends; that is why tokens are per tenant and revocable. Zer0 must build
-the audience the way docs0 built it for Slack (DM: the asker; private channel: every human member; public or
+the audience the way tools0 built it for Slack (DM: the asker; private channel: every human member; public or
 unknown channel: nobody).
 
 ## Tools
@@ -38,8 +38,8 @@ unknown channel: nobody).
 | `record_feedback` | `interaction_id`, `slack_user_id`, `rating` (up/down) | `ok` |
 | `submit_correction` | `interaction_id`, `author_slack_id`, `author_name`, `correction` | `correction_id`, `status: pending` |
 
-- `ask_docs` runs docs0's full agent (search, read, verified quotes, approved corrections) and is logged as
-  an interaction in a docs0 conversation keyed by (`channel_id`, `thread_ts`), so earlier turns of the same
+- `ask_docs` runs tools0's full agent (search, read, verified quotes, approved corrections) and is logged as
+  an interaction in a tools0 conversation keyed by (`channel_id`, `thread_ts`), so earlier turns of the same
   thread are history, the Costs page counts it, and feedback and corrections link to it. With no
   `conversation` it uses one conversation per token. Refusals come back as `kind: ERROR` with a plain
   reason: monthly budget reached, no model configured, no sources yet, tenant suspended.
@@ -49,5 +49,5 @@ unknown channel: nobody).
 
 ## Not in this phase
 
-Drafting Linear issues and Trello cards stays in docs0's own Slack bot until Zer0 takes it over; docs0 keeps
+Drafting Linear issues and Trello cards stays in tools0's own Slack bot until Zer0 takes it over; tools0 keeps
 indexing Linear and Trello as knowledge. No streaming progress over MCP (Zer0 shows its own status).

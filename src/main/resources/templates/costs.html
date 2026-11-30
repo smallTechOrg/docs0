@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>docs0 costs</title>
+  <title>tools0 costs</title>
   <th:block th:replace="~{admin/fragments :: styles}"></th:block>
 </head>
 <body>
@@ -20,7 +20,7 @@
       <div class="bar" th:classappend="${percent >= 100} ? 'over'"><div th:style="${'width:' + percent + '%'}"></div></div>
       <span class="sub"><span th:text="${percent}">0</span>% of the $<span
         th:text="${#numbers.formatDecimal(cap, 1, 'COMMA', 2, 'POINT')}">100.00</span> monthly cap.
-        <span th:if="${percent >= 100}" class="DOWN">The cap is used up, so docs0 is not answering new questions.</span></span>
+        <span th:if="${percent >= 100}" class="DOWN">The cap is used up, so tools0 is not answering new questions.</span></span>
     </th:block>
     <span class="sub" th:if="${cap == null}">No monthly cap is set.</span>
     <p class="sub" id="split" style="margin-top:10px">Answering questions $<span

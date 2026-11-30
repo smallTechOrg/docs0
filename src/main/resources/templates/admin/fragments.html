@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="utf-8"><title>docs0 admin fragments</title></head>
+<head><meta charset="utf-8"><title>tools0 admin fragments</title></head>
 <body>
 <!-- Shared by every admin page: the stylesheet and the top navigation. -->
 <th:block th:fragment="styles">
@@ -79,7 +79,7 @@
 </th:block>
 
 <nav class="top" th:fragment="nav(active)">
-  <a class="brand" href="/">docs0</a>
+  <a class="brand" href="/">tools0</a>
   <a href="/admin/start" th:if="${multiTenant}" th:classappend="${active == 'start'} ? 'on'">Start</a>
   <a href="/admin/sources" th:classappend="${active == 'sources'} ? 'on'">Sources</a>
   <a href="/admin/channels" th:classappend="${active == 'channels'} ? 'on'">Channels</a>

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="utf-8"><title>docs0 Gmail section</title></head>
+<head><meta charset="utf-8"><title>tools0 Gmail section</title></head>
 <body>
 <!-- The Gmail section of the Sources page: service account key, mailboxes, access check, sync. -->
 <th:block th:fragment="gmail(p)">
@@ -9,17 +9,17 @@
   <!-- Cannot store a secret yet -->
   <div class="card pad" th:if="${p.state == 'setup'}" id="gmail-setup">
     <p><b>Gmail needs a one-time setup before it can be connected.</b></p>
-    <p>Add <code>DOCS0_ENCRYPTION_KEY</code> to the <code>.env</code> file and restart docs0. It is 32 random
-      bytes in base64; make one with <code>openssl rand -base64 32</code>. docs0 encrypts the key you paste
+    <p>Add <code>TOOLS0_ENCRYPTION_KEY</code> to the <code>.env</code> file and restart tools0. It is 32 random
+      bytes in base64; make one with <code>openssl rand -base64 32</code>. tools0 encrypts the key you paste
       with it.</p>
   </div>
 
   <!-- Not connected -->
   <div class="card pad" th:if="${p.state == 'disconnected'}" id="gmail-not-connected">
     <p><b>Gmail is not connected.</b></p>
-    <p>docs0 reads the mailboxes you choose, and nothing else. <b>docs0 can read every mailbox you add</b>, but a
-      person's mail is only ever shown to that person, in their own direct message with docs0 (plus anyone you
-      list for a shared inbox such as support@). It is never used in a channel or for anyone else. docs0 only reads
+    <p>tools0 reads the mailboxes you choose, and nothing else. <b>tools0 can read every mailbox you add</b>, but a
+      person's mail is only ever shown to that person, in their own direct message with tools0 (plus anyone you
+      list for a shared inbox such as support@). It is never used in a channel or for anyone else. tools0 only reads
       mail: it cannot send, change or delete anything. Only the last <span th:text="${p.days}">90</span> days are
       indexed, without spam, trash, drafts, Promotions, Social and Forums.</p>
     <p>You need to be a Google Workspace administrator for these steps.</p>
@@ -29,7 +29,7 @@
         If you want to load your people from Google Workspace later, turn on the <b>Admin SDK API</b> too.</li>
       <li>Under <b>IAM &amp; Admin → Service Accounts</b> create a service account (any name, no roles needed).
         Open it, choose <b>Keys → Add key → Create new key → JSON</b>. A file downloads.</li>
-      <li>Open that file in a text editor, copy everything in it and paste it below. docs0 checks it and stores it
+      <li>Open that file in a text editor, copy everything in it and paste it below. tools0 checks it and stores it
         encrypted. It is never shown again.</li>
       <li>After saving, this page shows the service account's <b>client ID</b> and the last step: letting Google
         Workspace trust the account.</li>
@@ -54,7 +54,7 @@
         </div>
       </div>
       <div class="row" th:if="${p.confirmDisconnect}" id="gmail-confirm-disconnect">
-        <div class="detail"><b>Disconnect Gmail?</b> docs0 deletes the key and stops using any mail in answers.
+        <div class="detail"><b>Disconnect Gmail?</b> tools0 deletes the key and stops using any mail in answers.
           You can connect again later.</div>
         <div class="actions">
           <form method="post" action="/admin/sources/gmail/disconnect">
@@ -79,8 +79,8 @@
           comma: <code>https://www.googleapis.com/auth/admin.directory.user.readonly</code></li>
         <li>Choose <b>Authorise</b>, then come back and press <b>Check access</b> below.</li>
       </ol>
-      <p class="sub">docs0 can read every mailbox you add. A person's mail is only ever shown to them, in their own
-        direct message with docs0. For this, people need their email visible to the Slack app (see the README).
+      <p class="sub">tools0 can read every mailbox you add. A person's mail is only ever shown to them, in their own
+        direct message with tools0. For this, people need their email visible to the Slack app (see the README).
         Only the last <span th:text="${p.days}">90</span> days are indexed, without spam, trash, drafts,
         Promotions, Social and Forums.</p>
       <details>
@@ -97,7 +97,7 @@
 
     <h3 style="padding-left:0;margin-top:16px">Mailboxes to include</h3>
     <div class="card pad" id="gmail-directory">
-      <p>Add people from your Google Workspace: give the email of an administrator for docs0 to act as, then
+      <p>Add people from your Google Workspace: give the email of an administrator for tools0 to act as, then
         load the list.</p>
       <form method="post" action="/admin/sources/gmail/directory">
         <input type="hidden" name="_csrf" th:value="${csrf}">
@@ -144,7 +144,7 @@
     <div class="card" id="gmail-sync">
       <div class="row">
         <div class="detail" th:if="${p.syncRunning}"><b class="OFF">Sync running…</b> This page refreshes by itself.</div>
-        <div class="detail" th:if="${!p.syncRunning}">docs0 syncs by itself every few minutes. Check access tries
+        <div class="detail" th:if="${!p.syncRunning}">tools0 syncs by itself every few minutes. Check access tries
           each chosen mailbox once and shows how many messages it holds, or what is wrong.</div>
         <div class="actions" th:if="${!p.syncRunning}">
           <form method="post" action="/admin/sources/gmail/check">
