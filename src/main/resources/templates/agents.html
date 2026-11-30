@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>docs0 agents</title>
+  <th:block th:replace="~{admin/fragments :: styles}"></th:block>
+</head>
+<body>
+<main>
+  <nav th:replace="~{admin/fragments :: nav('agents')}"></nav>
+  <h1>Agents</h1>
+  <p class="sub">Let other agents, such as Zer0, use docs0's knowledge over MCP.</p>
+
+  <div class="card pad msg notice" th:if="${notice}" th:text="${notice}">Saved.</div>
+  <div class="card pad msg error" th:if="${error}" th:text="${error}">Something went wrong.</div>
+  <div class="card pad" th:if="${secret}" id="new-token">
+    <p><b>New token</b> (shown once):</p>
+    <p><code th:text="${secret}">d0-mcp-…</code></p>
+  </div>
+
+  <div class="card pad">
+    <p>MCP endpoint: <code th:text="${endpoint}">https://docs0.smalltech.in/mcp</code></p>
+    <p class="sub">Streamable HTTP. Send <code>Authorization: Bearer &lt;token&gt;</code>. Tools: ask_docs, search_docs,
+      read_document, record_feedback, submit_correction. The calling agent's code says who will see each answer, and
+      private documents are only used when everyone in that audience may see them.</p>
+  </div>
+
+  <h2>Tokens</h2>
+  <div class="card">
+    <div class="empty" th:if="${tokens.isEmpty()}">No tokens yet.</div>
+    <div class="row" th:each="t : ${tokens}">
+      <span class="name" th:text="${t.name}">Zer0</span>
+      <span class="detail" th:text="${'…' + t.hint + ' · created ' + t.created + (t.createdBy != null ? ' by ' + t.createdBy : '') + ' · last used ' + t.lastUsed + (t.revoked ? ' · revoked' : '')}">…abcd</span>
+      <form method="post" action="/admin/agents/revoke" th:unless="${t.revoked}" style="margin-left:auto">
+        <input type="hidden" name="_csrf" th:value="${csrf}">
+        <input type="hidden" name="id" th:value="${t.id}">
+        <button type="submit">Revoke</button>
+      </form>
+    </div>
+  </div>
+
+  <form method="post" action="/admin/agents/create" style="margin-top:12px">
+    <input type="hidden" name="_csrf" th:value="${csrf}">
+    <label>Name <input type="text" name="name" placeholder="Zer0" maxlength="80"></label>
+    <button class="primary" type="submit">Create token</button>
+  </form>
+</main>
+</body>
+</html>

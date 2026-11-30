@@ -1,0 +1,53 @@
+# docs0 as an MCP server (for Zer0)
+
+docs0 is becoming the documentation agent behind **Zer0**, the master agent that owns Slack and talks to
+every agent in the stack. Zer0 reaches docs0 over the **Model Context Protocol** (MCP).
+
+## Transport
+
+- `POST /mcp`: Streamable HTTP, stateless, JSON responses only (no SSE stream, no session id). JSON-RPC 2.0
+  methods: `initialize`, `notifications/initialized` (202, no body), `ping`, `tools/list`, `tools/call`.
+  Batches are not supported. `GET /mcp` answers 405.
+- Protocol version: docs0 echoes the client's `protocolVersion` when it is one it knows
+  (`2025-06-18`, `2025-03-26`), otherwise answers `2025-06-18`.
+- **Auth:** `Authorization: Bearer d0-mcp-…`. Each token belongs to one tenant, is created on the
+  **Agents** admin page, is shown once, and is stored only as a SHA-256 hash. Missing or unknown token: HTTP
+  401 with a JSON-RPC error. A revoked token stops working immediately. Every tool call is scoped to the token's
+  tenant; nothing in the arguments can name another tenant.
+
+## Access control stays in code, not in the model
+
+The caller (Zer0's code, not its model) says who will see the answer:
+
+```json
+"audience": { "members": [ { "slack_user_id": "U1", "email": "a@x.com" } ] }
+```
+
+An empty or missing audience means **shared knowledge only**, exactly as for a public Slack channel. docs0
+trusts the audience the token holder sends; that is why tokens are per tenant and revocable. Zer0 must build
+the audience the way docs0 built it for Slack (DM: the asker; private channel: every human member; public or
+unknown channel: nobody).
+
+## Tools
+
+| Tool | Arguments | Result (`structuredContent`, also as JSON text) |
+|---|---|---|
+| `ask_docs` | `question`, `audience`, `conversation` (`channel_id`, `thread_ts`, `is_dm`, `channel_private`), `asker_slack_id` | `interaction_id`, `kind` (ANSWER/CLARIFY/UNKNOWN/ERROR), `answer` (Slack mrkdwn), `confidence`, `citations` [`index`, `title`, `url`, `quote`], `follow_ups`, `suggested_people`, `used_restricted`, `cost_usd` |
+| `search_docs` | `query`, `audience`, `limit` (1–20, default 8) | `hits` [`document_id`, `title`, `source`, `url`, `owner`, `modified_at`, `snippet`], `broadened` |
+| `read_document` | `document_id`, `audience`, `max_chars` (default 20000) | `document_id`, `title`, `source`, `url`, `text`, `truncated` |
+| `record_feedback` | `interaction_id`, `slack_user_id`, `rating` (up/down) | `ok` |
+| `submit_correction` | `interaction_id`, `author_slack_id`, `author_name`, `correction` | `correction_id`, `status: pending` |
+
+- `ask_docs` runs docs0's full agent (search, read, verified quotes, approved corrections) and is logged as
+  an interaction in a docs0 conversation keyed by (`channel_id`, `thread_ts`), so earlier turns of the same
+  thread are history, the Costs page counts it, and feedback and corrections link to it. With no
+  `conversation` it uses one conversation per token. Refusals come back as `kind: ERROR` with a plain
+  reason: monthly budget reached, no model configured, no sources yet, tenant suspended.
+- Corrections go to the review queue on the Corrections page; only approved ones change future answers
+  (unchanged rule).
+- Tool errors (bad arguments, unknown document) are `isError: true` results, not JSON-RPC errors.
+
+## Not in this phase
+
+Drafting Linear issues and Trello cards stays in docs0's own Slack bot until Zer0 takes it over; docs0 keeps
+indexing Linear and Trello as knowledge. No streaming progress over MCP (Zer0 shows its own status).
