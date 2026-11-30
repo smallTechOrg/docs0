@@ -1,0 +1,127 @@
+package com.tools0.mcp;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.tools0.IntegrationTest;
+import com.tools0.source.linear.FakeLinearClient;
+import com.tools0.source.linear.LinearConnection;
+import com.tools0.source.trello.FakeTrelloClient;
+import com.tools0.source.trello.TrelloConnection;
+import com.tools0.web.admin.FakeToolClientsConfig;
+import java.time.Instant;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+
+/** Linear and Trello over MCP: lookups are read-only, creates are announced as changing the tool. */
+@AutoConfigureMockMvc
+@Import(FakeToolClientsConfig.class)
+@TestPropertySource(properties = "tools0.encryption-key=dG9vbHMwLXRlc3Qta2V5LTMyLWJ5dGVzLWxvbmchISE=")
+class ToolActionsMcpTest extends IntegrationTest {
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    McpTokens tokens;
+
+    @Autowired
+    FakeLinearClient linear;
+
+    @Autowired
+    FakeTrelloClient trello;
+
+    @Autowired
+    LinearConnection linearConnection;
+
+    @Autowired
+    TrelloConnection trelloConnection;
+
+    String token;
+
+    @BeforeEach
+    void setUp() {
+        jdbc.sql("DELETE FROM mcp_token").update();
+        linear.reset();
+        trello.reset();
+        trello.content.put("b1", FakeTrelloClient.board("b1", "Roadmap", Instant.now(), List.of()));
+        token = tokens.create(tenant.id(), "Zer0", "test").secret();
+    }
+
+    private JsonObject rpc(String method, String params) throws Exception {
+        String body = mvc.perform(post("/mcp").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + params + "}"))
+                .andReturn().getResponse().getContentAsString();
+        return JsonParser.parseString(body).getAsJsonObject().getAsJsonObject("result");
+    }
+
+    private JsonObject call(String tool, String args) throws Exception {
+        return rpc("tools/call", "{\"name\":\"" + tool + "\",\"arguments\":" + args + "}");
+    }
+
+    @Test
+    void everyToolSaysWhetherItChangesSomething() throws Exception {
+        var tools = rpc("tools/list", "{}").getAsJsonArray("tools");
+        java.util.Map<String, Boolean> readOnly = new java.util.HashMap<>();
+        tools.forEach(t -> readOnly.put(t.getAsJsonObject().get("name").getAsString(),
+                t.getAsJsonObject().getAsJsonObject("annotations").get("readOnlyHint").getAsBoolean()));
+
+        assertThat(readOnly).containsEntry("ask_docs", true).containsEntry("search_docs", true)
+                .containsEntry("read_document", true).containsEntry("linear_list_teams", true)
+                .containsEntry("trello_list_boards", true).containsEntry("linear_create_issue", false)
+                .containsEntry("trello_create_card", false).containsEntry("record_feedback", false);
+    }
+
+    @Test
+    void notConnectedToolsSaySoPlainly() throws Exception {
+        JsonObject result = call("linear_create_issue", "{\"team\":\"ENG\",\"title\":\"x\"}");
+        assertThat(result.get("isError").getAsBoolean()).isTrue();
+        assertThat(result.toString()).contains("Linear is not connected");
+        assertThat(linear.creates).isEmpty();
+    }
+
+    @Test
+    void createsALinearIssueInTheTeamNamedByKeyOrName() throws Exception {
+        linearConnection.connect(tenant.id(), "Acme", FakeLinearClient.GOOD_KEY);
+
+        assertThat(call("linear_list_teams", "{}").toString()).contains("ENG").contains("Operations");
+        JsonObject made = call("linear_create_issue",
+                "{\"team\":\"engineering\",\"title\":\"Fix login\",\"description\":\"Steps...\",\"priority\":\"high\"}")
+                .getAsJsonObject("structuredContent");
+
+        assertThat(made.get("identifier").getAsString()).isEqualTo("ENG-99");
+        assertThat(made.get("url").getAsString()).startsWith("https://linear.app/");
+        assertThat(linear.creates).hasSize(1);
+        assertThat(linear.creates.get(0).teamId()).isEqualTo("team-eng");
+        assertThat(linear.creates.get(0).priority()).isEqualTo(2);
+
+        JsonObject unknown = call("linear_create_issue", "{\"team\":\"Marketing\",\"title\":\"x\"}");
+        assertThat(unknown.get("isError").getAsBoolean()).isTrue();
+        assertThat(unknown.toString()).contains("linear_list_teams");
+    }
+
+    @Test
+    void createsATrelloCardOnTheNamedBoardAndList() throws Exception {
+        trelloConnection.connect(tenant.id(), "Asha", FakeTrelloClient.GOOD_KEY, FakeTrelloClient.GOOD_TOKEN);
+
+        assertThat(call("trello_list_boards", "{}").toString()).contains("Roadmap").contains("To do");
+        JsonObject made = call("trello_create_card", "{\"board\":\"roadmap\",\"list\":\"Doing\",\"title\":\"Launch\"}")
+                .getAsJsonObject("structuredContent");
+
+        assertThat(made.get("url").getAsString()).isEqualTo("https://trello.com/c/NewCard");
+        assertThat(trello.creates.get(0).listId()).isEqualTo("l-doing");
+
+        JsonObject badList = call("trello_create_card", "{\"board\":\"Roadmap\",\"list\":\"Done\",\"title\":\"x\"}");
+        assertThat(badList.get("isError").getAsBoolean()).isTrue();
+    }
+}

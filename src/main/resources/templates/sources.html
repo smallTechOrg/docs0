@@ -91,7 +91,8 @@
         one below.</div>
       <div class="row" th:each="s : ${selected}">
         <div class="name" th:text="${s.folder.name}">Folder</div>
-        <div class="detail" th:text="${s.files != null ? s.files + ' tools0 can read' : 'not checked'}">12 files</div>
+        <div class="detail" th:if="${s.files != null}" th:text="${s.files + ' tools0 can read'}">12 files</div>
+        <div class="detail folder-count" th:if="${s.files == null}" th:attr="data-folder=${s.folder.id}">counting files…</div>
         <form method="post" action="/admin/sources/folders/remove">
           <input type="hidden" name="_csrf" th:value="${csrf}">
           <input type="hidden" name="id" th:value="${s.folder.id}">
@@ -101,6 +102,15 @@
       </div>
     </div>
     <p class="sub" style="margin-top:8px">Everything inside a chosen folder is included, sub-folders too.</p>
+    <script>
+      // File counts walk the folders in Drive, so they load after the page instead of holding it up.
+      document.querySelectorAll('.folder-count[data-folder]').forEach(function (el) {
+        fetch('/admin/sources/folder-count?id=' + encodeURIComponent(el.dataset.folder), {credentials: 'same-origin'})
+          .then(function (r) { return r.ok ? r.text() : 'not checked'; })
+          .then(function (t) { el.textContent = t; })
+          .catch(function () { el.textContent = 'not checked'; });
+      });
+    </script>
 
     <h2>Sync</h2>
     <div class="card" id="sync">
