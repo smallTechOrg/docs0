@@ -29,6 +29,8 @@ server:
   port: ${PORT:${DOCS0_PORT:8080}}
   # Let in-flight requests finish on shutdown; the Slack Socket Mode connection closes in a @PreDestroy.
   shutdown: graceful
+  # Behind Cloud Run's proxy the app sees plain http; trust X-Forwarded-Proto/Host so redirects stay on https.
+  forward-headers-strategy: native
 
 docs0:
   database:
