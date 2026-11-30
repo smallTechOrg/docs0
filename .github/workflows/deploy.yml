@@ -3,6 +3,7 @@ name: Deploy
 # Deploys the Cloud Run service `docs0` (project ai-agent-boilerplate0) with deploy/deploy.sh.
 #   - on demand: GitHub -> Actions -> Deploy -> "Run workflow" (pick the branch), or
 #       gh workflow run deploy.yml --ref <branch> [-f dry_run=true] [-f steps="deploy jobs"]
+#   - automatically on a push to main (see the comment on `push` below).
 # Auth is keyless (Workload Identity Federation, provider `docs0-github` in pool `github`, restricted to this
 # repository; created once by `deploy/deploy.sh --apply --step wif`). No service-account key is stored anywhere.
 # All configuration comes from the GitHub environment `production`: secrets and variables are handed to
@@ -20,6 +21,11 @@ on:
         description: "deploy.sh steps, space separated (wif and domain are one-time and run by hand)"
         type: string
         default: "deploy jobs"
+  # There is no CI workflow in this repository yet, so a deploy cannot wait for a green CI. Until one exists the
+  # push trigger is the only automatic path: remove it (keep manual runs only) if deploying every merge is unwanted,
+  # and switch to `workflow_run` on [CI] once CI exists.
+  push:
+    branches: [main]
 
 # One deploy at a time; a newer request waits (never cancel a deploy half way through).
 concurrency:
