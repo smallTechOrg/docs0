@@ -10,20 +10,20 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * issues signed tokens. tools0 verifies them on MCP calls ({@code X-Zer0-Identity}) and uses them for the admin
  * sign-in ("Sign in with Google" via Zer0).
  *
- * @param issuer          TOOLS0_ZER0_ISSUER: Zer0's public base URL. Unset: everything Zer0 is off (legacy behaviour)
+ * <p>Zer0 is the only way in: the admin pages accept only a Zer0 sign-in, and every MCP tool call needs a valid
+ * {@code X-Zer0-Identity}. Hosted mode refuses to start without the issuer, client id and secret ({@link Zer0Startup}).
+ *
+ * @param issuer          TOOLS0_ZER0_ISSUER: Zer0's public base URL. Unset (local development only): nobody can sign
+ *                        in to the admin pages and every MCP tool call is refused
  * @param clientId        TOOLS0_ZER0_CLIENT_ID: tools0's OIDC client id at Zer0 (normally {@code tools0})
  * @param clientSecret    TOOLS0_ZER0_CLIENT_SECRET
  * @param tenant          TOOLS0_ZER0_TENANT: optional Zer0 tenant slug sent as a hint on sign-in; when set, only
  *                        that Zer0 tenant may sign in to the admin pages
  * @param tenantMap       TOOLS0_ZER0_TENANT_MAP: {@code zer0slug:tools0slug,...} for Zer0 tenants whose slug differs
  *                        from the tools0 tenant's slug. Unlisted slugs map to the same slug
- * @param requireIdentity TOOLS0_REQUIRE_IDENTITY: true refuses MCP tool calls without a valid identity header
- * @param legacyLogin     TOOLS0_LEGACY_LOGIN: true keeps the old admin sign-in (Sign in with Slack, the operator
- *                        password, this machine). Blank: true while the issuer is unset, false once it is set
  */
 @ConfigurationProperties(prefix = "tools0.zer0")
-public record Zer0Properties(String issuer, String clientId, String clientSecret, String tenant, String tenantMap,
-        boolean requireIdentity, String legacyLogin) {
+public record Zer0Properties(String issuer, String clientId, String clientSecret, String tenant, String tenantMap) {
 
     /** The {@code aud} of identity tokens on MCP calls: this agent's name. */
     public static final String AGENT = "tools0";
@@ -45,14 +45,6 @@ public record Zer0Properties(String issuer, String clientId, String clientSecret
             base = base.substring(0, base.length() - 1);
         }
         return base;
-    }
-
-    /** Whether the old admin sign-in stays on. */
-    public boolean legacyLoginEnabled() {
-        if (hasText(legacyLogin)) {
-            return Boolean.parseBoolean(legacyLogin.strip());
-        }
-        return !webSignIn();
     }
 
     /** The tools0 tenant slug a Zer0 tenant slug maps to (the same slug unless TOOLS0_ZER0_TENANT_MAP says otherwise). */

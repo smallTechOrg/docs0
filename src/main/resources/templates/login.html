@@ -16,13 +16,6 @@
     <div class="actions">
       <a class="button primary" id="google" href="/auth/zer0/login">Sign in with Google</a>
     </div>
-    <div th:if="${slack or password}" style="margin-top:14px">
-      <p class="sub">Other ways in (temporary):</p>
-      <div class="actions">
-        <a class="button" id="slack" th:if="${slack}" href="/admin/login/slack">Sign in with Slack</a>
-        <a class="button" id="password" th:if="${password}" href="/admin?login=password">Operator password</a>
-      </div>
-    </div>
   </div>
 </main>
 </body>

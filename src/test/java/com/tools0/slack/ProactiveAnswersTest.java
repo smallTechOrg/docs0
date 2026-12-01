@@ -104,7 +104,7 @@ class ProactiveAnswersTest {
         return new Tools0Properties(new Tools0Properties.Tenant("smalltech", "smallTech"),
                 new Tools0Properties.Anthropic("", "test-model", new BigDecimal("2"), new BigDecimal("10"), 12),
                 new Tools0Properties.Budget(budget), new Tools0Properties.Slack("", ""),
-                new Tools0Properties.Drive(15, false), null, "", "", "");
+                new Tools0Properties.Drive(15, false), null, "", "");
     }
 
     private QuestionHandler handler(Tools0Properties p, int maxPerHour) {

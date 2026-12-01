@@ -14,8 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 
 /**
- * Contract A: X-Zer0-Identity on /mcp tool calls, verified against the local fake Zer0. TOOLS0_REQUIRE_IDENTITY is
- * false in this context; the "true" case is checked on the gate with the same verifier.
+ * Contract A: X-Zer0-Identity on /mcp tool calls, verified against the local fake Zer0. Every tool call needs it.
  */
 class Zer0McpIdentityTest extends Zer0Test {
 
@@ -106,7 +105,7 @@ class Zer0McpIdentityTest extends Zer0Test {
     }
 
     @Test
-    void invalidTokensAreRefusedAsToolErrorsEvenWhenIdentityIsOptional() throws Exception {
+    void invalidTokensAreRefusedAsToolErrors() throws Exception {
         Map<String, Object> wrongAud = ZER0.identityClaims("smalltech-in", "viewer");
         wrongAud.put("aud", "sales0");
         Map<String, Object> wrongIss = ZER0.identityClaims("smalltech-in", "viewer");
@@ -155,17 +154,20 @@ class Zer0McpIdentityTest extends Zer0Test {
     }
 
     @Test
-    void withoutTheHeaderACallBehavesAsBeforeWhileIdentityIsNotRequired() throws Exception {
-        JsonObject result = call(token, null, "search_docs", SEARCH);
-        assertThat(isError(result)).isFalse();
-        assertThat(text(result)).contains("Refund policy");
+    void withoutTheHeaderEveryToolCallIsRefused() throws Exception {
+        for (String tool : new String[] {"ask_docs", "search_docs", "read_document", "record_feedback",
+                "submit_correction", "linear_create_issue"}) {
+            JsonObject result = call(token, null, tool, SEARCH);
+            assertThat(isError(result)).as(tool).isTrue();
+            assertThat(text(result)).contains("no Zer0 identity").doesNotContain("Refund");
+        }
+        assertThat(isError(call(token, "  ", "search_docs", SEARCH))).isTrue();
     }
 
     @Test
-    void whenIdentityIsRequiredAMissingHeaderIsRefusedAndAValidOneStillWorks() {
-        Zer0Properties required = new Zer0Properties(ZER0.issuer, FakeZer0.CLIENT_ID, FakeZer0.CLIENT_SECRET, "",
-                "smalltech-in:smalltech", true, "");
-        McpIdentityGate gate = new McpIdentityGate(required, zer0Tokens, tenants);
+    void theGateRefusesAMissingHeaderAndAcceptsAValidOne() {
+        McpIdentityGate gate = new McpIdentityGate(new Zer0Properties(ZER0.issuer, FakeZer0.CLIENT_ID,
+                FakeZer0.CLIENT_SECRET, "", "smalltech-in:smalltech"), zer0Tokens, tenants);
 
         McpIdentityGate.Decision missing = gate.check(tenant.id(), "search_docs", null);
         assertThat(missing.allowed()).isFalse();
@@ -176,6 +178,12 @@ class Zer0McpIdentityTest extends Zer0Test {
         McpIdentityGate.Decision ok = gate.check(tenant.id(), "search_docs", identity("smalltech-in", "viewer"));
         assertThat(ok.allowed()).isTrue();
         assertThat(ok.identity().sub()).isEqualTo("u_8f3a");
+    }
+
+    @Test
+    void withoutZer0ConfiguredEveryToolCallIsRefused() {
+        McpIdentityGate gate = new McpIdentityGate(new Zer0Properties("", "", "", "", ""), zer0Tokens, tenants);
+        assertThat(gate.check(tenant.id(), "search_docs", null).allowed()).isFalse();
     }
 
     @Test

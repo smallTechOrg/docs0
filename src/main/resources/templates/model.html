@@ -20,7 +20,7 @@
     <p>In use now: <b th:text="${inUse != null ? inUse : 'nothing configured'}">claude-sonnet-5-5</b></p>
     <p class="sub" th:if="${changedAt != null}">Last changed <span th:text="${changedAt}"></span>
       <span th:if="${current.updatedBy != null}" th:text="${'by ' + current.updatedBy}"></span>.</p>
-    <p class="sub" th:unless="${canEdit}">Only the operator (password sign-in) can change this.</p>
+    <p class="sub" th:unless="${canEdit}">Only the operator can change this, because it applies to every company.</p>
   </div>
 
   <form method="post" action="/admin/model" th:if="${canEdit}">

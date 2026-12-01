@@ -32,6 +32,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.view.RedirectView;
@@ -40,6 +41,7 @@ import org.springframework.web.servlet.view.RedirectView;
  * "Sign in with Google" for the admin pages, through Zer0 (contract B): OIDC authorization code with PKCE (S256),
  * state and nonce, the code exchanged at Zer0's token endpoint, the ID token verified, then tools0's own session.
  * Admin means Zer0 gave the person the role {@code admin} for tools0 in the tenant that maps to a tools0 tenant.
+ * This is the only admin sign-in; the sign-in page and sign-out live here too.
  */
 @Controller
 public class Zer0LoginController {
@@ -79,6 +81,22 @@ public class Zer0LoginController {
     /** The redirect URI registered at Zer0 for this deployment. */
     String redirectUri() {
         return props.publicBaseUrl() + CALLBACK_PATH;
+    }
+
+    /** The sign-in page: "Sign in with Google" via Zer0, nothing else. */
+    @GetMapping("/admin/login")
+    public Object page() {
+        return zer0.webSignIn() ? new ModelAndView("login") : notEnabled();
+    }
+
+    /** Signs out. A POST under /admin, so the guard has already checked the CSRF token. */
+    @PostMapping("/admin/logout")
+    public RedirectView logout(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+        return new RedirectView("/", true);
     }
 
     @GetMapping("/auth/zer0/login")
@@ -205,7 +223,8 @@ public class Zer0LoginController {
 
     private static ModelAndView notEnabled() {
         return SlackInstallController.page(HttpStatus.NOT_FOUND, false, "Sign in with Google is not enabled",
-                "This tools0 is not connected to Zer0.", null, null, null);
+                "This tools0 is not connected to Zer0, so nobody can sign in.",
+                "Set TOOLS0_ZER0_ISSUER, TOOLS0_ZER0_CLIENT_ID and TOOLS0_ZER0_CLIENT_SECRET.", null, null);
     }
 
     private static ModelAndView page(HttpStatus status, String title, String message) {

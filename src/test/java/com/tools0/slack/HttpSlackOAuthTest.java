@@ -20,7 +20,6 @@ import org.junit.jupiter.api.Test;
 class HttpSlackOAuthTest {
 
     private static final String REDIRECT = "https://tools0.example/slack/oauth/callback";
-    private static final String LOGIN_REDIRECT = "https://tools0.example/admin/login/callback";
 
     HttpServer slack;
     String base;
@@ -127,50 +126,5 @@ class HttpSlackOAuthTest {
         accessBody = "{\"ok\":true,\"access_token\":\"xoxb-1\",\"team\":{\"id\":\"T1\"},\"is_enterprise_install\":true}";
         assertThatThrownBy(() -> oauth.exchange("c")).isInstanceOf(IOException.class)
                 .hasMessageContaining("organization-wide");
-    }
-
-    @Test
-    void theSignInLinkAsksForOpenIdEmailAndProfileWithStateAndNonce() {
-        URI url = URI.create(new HttpSlackSignIn("cid", "s", LOGIN_REDIRECT, base + "/token", base + "/userinfo")
-                .authorizeUrl("st", "no"));
-
-        assertThat(url.getScheme() + "://" + url.getHost() + url.getPath())
-                .isEqualTo("https://slack.com/openid/connect/authorize");
-        Map<String, String> params = form(url.getRawQuery());
-        assertThat(params).containsEntry("response_type", "code").containsEntry("scope", "openid email profile")
-                .containsEntry("client_id", "cid").containsEntry("redirect_uri", LOGIN_REDIRECT)
-                .containsEntry("state", "st").containsEntry("nonce", "no");
-    }
-
-    @Test
-    void signingInReadsTheEmailWorkspaceUserAndNonce() throws Exception {
-        String claims = java.util.Base64.getUrlEncoder().withoutPadding()
-                .encodeToString("{\"nonce\":\"no\",\"email\":\"ignored@x.example\"}".getBytes(StandardCharsets.UTF_8));
-        tokenBody = "{\"ok\":true,\"access_token\":\"xoxp-user\",\"token_type\":\"Bearer\",\"id_token\":\"h." + claims
-                + ".s\"}";
-        userinfoBody = "{\"ok\":true,\"sub\":\"UINA\",\"https://slack.com/user_id\":\"UINA\","
-                + "\"https://slack.com/team_id\":\"T1\",\"email\":\"ina@acme.example\",\"email_verified\":true,"
-                + "\"name\":\"Ina Alvarez\"}";
-
-        SlackSignIn.Identity who = new HttpSlackSignIn("cid", "s3cret", LOGIN_REDIRECT, base + "/token",
-                base + "/userinfo").exchange("the-code");
-
-        assertThat(who).isEqualTo(new SlackSignIn.Identity("ina@acme.example", "T1", "UINA", "Ina Alvarez", "no"));
-        assertThat(form(tokenRequest)).containsEntry("code", "the-code").containsEntry("client_secret", "s3cret")
-                .containsEntry("grant_type", "authorization_code").containsEntry("redirect_uri", LOGIN_REDIRECT);
-        assertThat(userinfoAuthorization).isEqualTo("Bearer xoxp-user");
-    }
-
-    @Test
-    void signInFailuresAreShortAndAnIdTokenWithoutANonceYieldsNone() throws Exception {
-        HttpSlackSignIn signIn = new HttpSlackSignIn("cid", "s3cret", LOGIN_REDIRECT, base + "/token", base + "/userinfo");
-        tokenBody = "{\"ok\":false,\"error\":\"invalid_code\"}";
-        assertThatThrownBy(() -> signIn.exchange("abc")).isInstanceOf(IOException.class)
-                .hasMessageContaining("invalid_code").hasMessageNotContaining("abc");
-
-        tokenBody = "{\"ok\":true,\"access_token\":\"xoxp-user\"}";
-        userinfoBody = "{\"ok\":true,\"email\":\"a@b.example\",\"https://slack.com/team_id\":\"T1\"}";
-        assertThat(signIn.exchange("abc").nonce()).isNull();
-        assertThat(HttpSlackSignIn.idTokenClaims("garbage").size()).isZero();
     }
 }

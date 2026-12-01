@@ -18,8 +18,8 @@ every agent in the stack. Zer0 reaches tools0 over the **Model Context Protocol*
   token. On `tools/call` tools0 verifies it (RS256 from Zer0's JWKS, `iss`, `aud` = `tools0`, `exp`/`iat` with 60 s
   skew, `typ` = `zer0-identity`), requires the claim `tenant` (mapped with `TOOLS0_ZER0_TENANT_MAP`, else the same
   slug) to be the token's tenant, and requires `viewer`+ for every tool and `editor`+ for `linear_create_issue` and
-  `trello_create_card`. A refusal is an `isError: true` result with a plain reason. Without the header a call runs as
-  before unless `TOOLS0_REQUIRE_IDENTITY=true`. `initialize`, `ping` and `tools/list` are not filtered. Identity
+  `trello_create_card`. A refusal is an `isError: true` result with a plain reason. A call without the header is
+  always refused. `initialize`, `ping` and `tools/list` are not filtered. Identity
   decides who may use tools0; the `audience` below still alone decides which documents. Details:
   [zer0-identity.md](zer0-identity.md).
 

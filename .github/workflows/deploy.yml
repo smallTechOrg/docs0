@@ -52,7 +52,6 @@ jobs:
       TOOLS0_SLACK_BOT_TOKEN: ${{ secrets.TOOLS0_SLACK_BOT_TOKEN }}
       TOOLS0_SLACK_SIGNING_SECRET: ${{ secrets.TOOLS0_SLACK_SIGNING_SECRET }}
       TOOLS0_ENCRYPTION_KEY: ${{ secrets.TOOLS0_ENCRYPTION_KEY }}
-      TOOLS0_ADMIN_PASSWORD: ${{ secrets.TOOLS0_ADMIN_PASSWORD }}
       TOOLS0_DATABASE_PASSWORD: ${{ secrets.TOOLS0_DATABASE_PASSWORD }}
       TOOLS0_GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.TOOLS0_GOOGLE_OAUTH_CLIENT_ID }}
       TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET }}
@@ -73,13 +72,11 @@ jobs:
       TOOLS0_NEW_TENANT_BUDGET_USD: ${{ vars.TOOLS0_NEW_TENANT_BUDGET_USD }}
       TOOLS0_TIMEZONE: ${{ vars.TOOLS0_TIMEZONE }}
       TOOLS0_DB_POOL_MAX: ${{ vars.TOOLS0_DB_POOL_MAX }}
-      # Zer0 identity (spec/zer0-identity.md); all unset = no change
+      # Zer0 identity (spec/zer0-identity.md): issuer, client id and the secret above are required
       TOOLS0_ZER0_ISSUER: ${{ vars.TOOLS0_ZER0_ISSUER }}
       TOOLS0_ZER0_CLIENT_ID: ${{ vars.TOOLS0_ZER0_CLIENT_ID }}
       TOOLS0_ZER0_TENANT: ${{ vars.TOOLS0_ZER0_TENANT }}
       TOOLS0_ZER0_TENANT_MAP: ${{ vars.TOOLS0_ZER0_TENANT_MAP }}
-      TOOLS0_REQUIRE_IDENTITY: ${{ vars.TOOLS0_REQUIRE_IDENTITY }}
-      TOOLS0_LEGACY_LOGIN: ${{ vars.TOOLS0_LEGACY_LOGIN }}
     steps:
       - uses: actions/checkout@v4
 

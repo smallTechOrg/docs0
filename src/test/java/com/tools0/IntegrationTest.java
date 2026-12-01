@@ -8,14 +8,18 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.context.annotation.Import;
+import com.tools0.web.admin.AutoAdminSignIn;
 
 /**
  * Base for tests that need the real application context and the real Postgres test
  * database. Every test starts from empty tables and one tenant (the configured local one). No real credentials
- * are ever loaded (see application-test.yml).
+ * are ever loaded (see application-test.yml). MockMvc requests to the admin pages are signed in as the configured
+ * tenant's admin unless the test says otherwise ({@link AutoAdminSignIn}).
  */
 @SpringBootTest
 @ActiveProfiles("test")
+@Import(AutoAdminSignIn.class)
 public abstract class IntegrationTest {
 
     @Autowired

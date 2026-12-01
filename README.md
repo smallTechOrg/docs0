@@ -16,7 +16,7 @@ against the source document before it is shown.
 asker confirms), answers repeat questions in channels you opt in, flags answers that lean on old
 documents, and reports what people ask (Insights, weekly digest). See [spec/roadmap.md](spec/roadmap.md).
 The tests use fakes for every network edge, so these need real credentials to verify: Slack (events, scopes,
-`conversations.info` replies, Add to Slack and Sign in with Slack), Anthropic, Google Drive and Gmail
+`conversations.info` replies, Add to Slack), Anthropic, Google Drive and Gmail
 (domain-wide delegation), Linear, Trello, Grain and Figma (Figma has no live check yet; its client is tested only
 against a local fake Figma server). The live checks under `src/test/java/com/tools0/live` do that.
 
@@ -41,7 +41,7 @@ Set `TOOLS0_ANTHROPIC_API_KEY`. The default model is `claude-sonnet-5-5`.
 `TOOLS0_MONTHLY_BUDGET_USD` is a hard monthly cap: tools0 stops answering once the logged
 cost of the month's answers reaches it.
 
-**Another model, switched on the fly.** The **Model** admin page (operator password only) switches the whole
+**Another model, switched on the fly.** The **Model** admin page (single-company deployments only, since it applies to every company) switches the whole
 deployment to any OpenAI-compatible Chat Completions endpoint (OpenAI, OpenRouter, Groq, Together, Ollama,
 vLLM, LiteLLM, ...): base URL, model, API key (stored encrypted, so `TOOLS0_ENCRYPTION_KEY` must be set) and
 prices per million tokens for the budget. **Test the endpoint without saving** makes one small tool call
@@ -95,9 +95,8 @@ reconnect or disconnect on the same page at any time.
 Indexed types: Google Docs, Sheets and Slides, PDFs, and plain text, Markdown and CSV
 files. tools0 syncs at startup and every 15 minutes.
 
-The Sources page is an admin page. Out of the box it opens only in a browser on the
-machine tools0 runs on. To reach it from elsewhere, set `TOOLS0_ADMIN_PASSWORD` and sign in
-as user `admin`; set it too whenever tools0 sits behind a proxy. If tools0 is not at
+The Sources page is an admin page. Admin pages need "Sign in with Google" via Zer0 (see
+"Zer0 identity" below): set the three `TOOLS0_ZER0_*` settings, also on your laptop. If tools0 is not at
 `http://localhost:8080`, set `TOOLS0_PUBLIC_URL` to its address, register
 `<TOOLS0_PUBLIC_URL>/admin/sources/google/callback` as the redirect URI, and open the
 Sources page at that same address.
@@ -335,11 +334,11 @@ that Slack did not accept the message.
 
 Open <http://localhost:8080> for the status page: connection state for the Database, Slack, Anthropic,
 Google Drive, Gmail, Linear, Trello, Grain, Figma and Slack history, the document count, the last sync and this month's spend, with a link to the
-Sources page. `/health` returns the same as JSON; when `TOOLS0_ADMIN_PASSWORD` is set the status page asks for
-that password (user `admin`) and `/health` returns only `{"status":"UP"}`. Without `TOOLS0_ADMIN_PASSWORD` the admin pages are served
-only to requests from this machine **for a `localhost`, `127.0.0.1` or `[::1]` host name** (any other `Host`
-gets 403); set `TOOLS0_ADMIN_PASSWORD` if you reach tools0 by another name or through a proxy. The app starts even when a credential is missing; the status page says
-what is not set up.
+Sources page. The status page and the admin pages need an admin signed in through Zer0 (there is no password and no
+"this machine" shortcut); without the Zer0 settings nobody can sign in. `/health` returns the same as JSON, open to
+anyone; in hosted mode (an https `TOOLS0_PUBLIC_URL`, multi-tenant, or Slack over HTTP) it returns only
+`{"status":"UP"}`, and hosted mode refuses to start without the Zer0 settings. Otherwise the app starts even when a
+credential is missing; the status page says what is not set up.
 
 ### Multiple companies
 
@@ -359,29 +358,26 @@ own docs, run it as a distributed Slack app:
 1. **Create the Slack app** from [slack/manifest-distributed.yml](slack/manifest-distributed.yml) (replace
    `YOUR-DOMAIN` with your host first). It has the same scopes and events as the pilot manifest, but Slack calls
    tools0 over HTTPS (`/slack/events`, `/slack/interactions`) instead of Socket Mode. Under *Manage Distribution*
-   activate public distribution. "Sign in with Slack" needs no scope line in the manifest, only the redirect URL
-   it already lists (`/admin/login/callback`).
+   activate public distribution. Admins do not sign in with Slack: they use Google via Zer0.
 2. **Set three settings** from *Basic Information → App Credentials*: `TOOLS0_SLACK_CLIENT_ID`,
    `TOOLS0_SLACK_CLIENT_SECRET` and `TOOLS0_SLACK_SIGNING_SECRET`. With all three set, tools0 is in multi-tenant mode.
-   Also set `TOOLS0_ENCRYPTION_KEY` (bot tokens are stored encrypted).
+   Also set `TOOLS0_ENCRYPTION_KEY` (bot tokens are stored encrypted) and the Zer0 settings (multi-tenant mode
+   refuses to start without them).
 3. **Use a public https URL.** `TOOLS0_PUBLIC_URL` must be the public `https://` address Slack reaches (a reverse
    proxy with TLS in front of tools0 is fine). tools0 logs a warning at startup when it is not https. Admin session
    cookies are `HttpOnly`, `SameSite=Lax` and `Secure` when the URL is https.
 4. **What happens on install.** The landing page (`/`) has an **Add to Slack** button. When a workspace installs
    tools0, a company is created for it (its name is made URL-safe and unique, for example `acme`, `acme-2`), the bot
-   token is stored encrypted, the installer becomes the company's first admin (by email, when Slack lets tools0
-   read it) and gets a welcome message with a link to the Start page. Installing again renews the token and keeps
+   token is stored encrypted, and the installer gets a welcome message with a link to the Start page. (Who may
+   administer the company is decided in Zer0.) Installing again renews the token and keeps
    the company's data; a suspended company stays suspended. If a workspace removes tools0 (Slack's `app_uninstalled`
    or `tokens_revoked` events, which the app must be subscribed to), tools0 stops serving it but keeps its data.
-5. **Signing in.** Admins click **Sign in** (`/admin/login`) and use Sign in with Slack. They can enter their own
-   company only, if their email is on that company's admin list or Slack says they are a workspace admin or owner.
-   The **Start** page (`/admin/start`) is a checklist for the company (Slack connected, add knowledge, invite
-   tools0 to channels, try it) and where admins manage that list (up to 20 emails). A session ends after 8 hours idle or 12 hours after sign-in, and is checked again against the admin list and
-   Slack at most every 5 minutes: an admin who is removed from the list (or stops being a workspace admin) loses
-   access within about 5 minutes. If Slack cannot be reached the last good answer holds for 15 more minutes,
-   then the session ends. Install and sign-in pages allow 30 requests a minute per address.
-   In this mode the "local machine only" shortcut for `/admin` is off; the operator can still reach the admin
-   pages for the configured tenant with `TOOLS0_ADMIN_PASSWORD` over HTTP Basic.
+5. **Signing in.** Admins click **Sign in** (`/admin/login`) and use **Sign in with Google** via Zer0. They enter
+   the company whose Zer0 tenant they signed in for, and only with the tools0 role `admin` there. The **Start** page
+   (`/admin/start`) is a checklist for the company (Slack connected, add knowledge, invite tools0 to channels, try
+   it). A session ends after 8 hours idle or 12 hours after sign-in; a role removed in Zer0 takes effect at the next
+   sign-in. Install and sign-in pages allow 30 requests a minute per address. In this mode nobody can change the
+   Model page (it applies to every company); change it in a single-company deployment or in the database.
 6. **Budget per company.** A company that installs itself starts with its own cap of `TOOLS0_NEW_TENANT_BUDGET_USD`
    (default 5 USD a month, so a new install is never unmetered); the pilot company, created from
    `TOOLS0_TENANT_SLUG`, uses the global `TOOLS0_MONTHLY_BUDGET_USD`. A company's own cap in the database wins:
@@ -397,31 +393,31 @@ own docs, run it as a distributed Slack app:
 8. **Isolation.** Every table carries the company's id, every query filters on it, and the database refuses a row
    that points at another company's row. An admin's session holds the one company they signed in to; no URL,
    form field or header can change it. Each company has its own Slack workspace and bot token, its own sources and
-   credentials, corrections, conversations, budget and admin list.
+   credentials, corrections, conversations and budget.
 
 Not built: per-company Anthropic keys (your key is shared, and so is the model bill), billing or plans,
 organization-wide Slack Enterprise Grid installs, and a super-admin console (use SQL).
 
 ### Zer0 identity: Sign in with Google and who may use tools0
 
-Zer0 is the identity hub for all the agents (contract v1, [spec/zer0-identity.md](spec/zer0-identity.md)). Nothing
-changes until `TOOLS0_ZER0_ISSUER` is set.
+Zer0 is the identity hub for all the agents (contract v1, [spec/zer0-identity.md](spec/zer0-identity.md)) and the
+only way in: there is no other admin sign-in and no anonymous MCP tool call. Hosted mode refuses to start without
+`TOOLS0_ZER0_ISSUER`, `TOOLS0_ZER0_CLIENT_ID` and `TOOLS0_ZER0_CLIENT_SECRET`.
 
-- **MCP.** With the issuer set, tools0 verifies the `X-Zer0-Identity` header Zer0 sends with each tool call (signed
+- **MCP.** tools0 verifies the `X-Zer0-Identity` header Zer0 sends with each tool call (signed
   by Zer0, keys from its JWKS). The person's Zer0 tenant must be the tenant of the MCP token (set
   `TOOLS0_ZER0_TENANT_MAP=zer0slug:tools0slug` if the slugs differ), and they need the tools0 role `viewer` (or
-  `editor` to create a Linear issue or Trello card). Refusals come back as tool errors with a plain reason. Calls
-  without the header keep working until you set `TOOLS0_REQUIRE_IDENTITY=true`. Which documents an answer may use
+  `editor` to create a Linear issue or Trello card). Refusals come back as tool errors with a plain reason; a call
+  without the header is always refused. The MCP bearer token still authenticates the calling service. Which documents an answer may use
   is still decided by the audience Zer0 sends, as before.
-- **Admin sign-in.** Also set `TOOLS0_ZER0_CLIENT_ID` (normally `tools0`) and `TOOLS0_ZER0_CLIENT_SECRET` from
+- **Admin sign-in.** Set `TOOLS0_ZER0_CLIENT_ID` (normally `tools0`) and `TOOLS0_ZER0_CLIENT_SECRET` from
   tools0's client registration at Zer0, and register the redirect URI `<TOOLS0_PUBLIC_URL>/auth/zer0/callback`
   there (hosted: `https://tools0.smalltech.in/auth/zer0/callback`). The sign-in page then shows **Sign in with
   Google**; a person gets in when Zer0 gives them the **tools0 `admin` role** in their company. tools0 keeps its own
-  session (8 hours idle, 12 hours at most); signing out of tools0 does not sign you out of Zer0. The admin email list
-  on the Start page applies only to Sign in with Slack.
-- **Old sign-ins.** Once Zer0 sign-in is configured, Sign in with Slack, the operator password and the "this machine"
-  shortcut stop working unless `TOOLS0_LEGACY_LOGIN=true` (a break-glass switch: the sign-in page then also offers
-  them).
+  session (8 hours idle, 12 hours at most); signing out of tools0 does not sign you out of Zer0.
+- **Removed.** Sign in with Slack for admins, the operator password (`TOOLS0_ADMIN_PASSWORD`), the "this machine"
+  shortcut, the admin email list and the switches `TOOLS0_LEGACY_LOGIN` and `TOOLS0_REQUIRE_IDENTITY` are gone.
+  For local development point tools0 at a Zer0 (and register `http://localhost:8080/auth/zer0/callback` there).
 
 ## Use
 
@@ -533,10 +529,9 @@ unless you pass `--apply`) and the GitHub Actions workflow `.github/workflows/de
   database as that role, takes an advisory lock and runs `CREATE DATABASE "tools0"` if it is missing, so the role owns
   it). Cloud Run reaches the private IP through Direct VPC egress (`--network default --subnet default --vpc-egress
   private-ranges-only`). The URL is `jdbc:postgresql://10.110.112.7:5432/tools0?sslmode=require`.
-- **Admin access.** In hosted mode `TOOLS0_ADMIN_PASSWORD` is required. `/admin/**` and the status page `/` need HTTP
-  Basic (user `admin`); `/health` is public and returns only `{"status":"UP"}`. Loopback admin access does not apply on
-  Cloud Run. Once the Zer0 settings are set, they need Sign in with Google via Zer0 instead, and the password works only
-  with `TOOLS0_LEGACY_LOGIN=true` (see "Zer0 identity" above).
+- **Admin access.** `/admin/**` and the status page `/` need Sign in with Google via Zer0 (role `admin` for tools0);
+  `/health` is public and returns only `{"status":"UP"}`. The service refuses to start without `TOOLS0_ZER0_ISSUER`,
+  `TOOLS0_ZER0_CLIENT_ID` and `TOOLS0_ZER0_CLIENT_SECRET` (see "Zer0 identity" above).
 - **Configuration is plain environment variables.** There is no Secret Manager. Settings and secrets live in the GitHub
   environment `production` and are written as environment variables on the Cloud Run service and jobs. Anyone who can
   view the service or job configuration in the Cloud console can read them, so keep project access small.
@@ -557,14 +552,12 @@ unless you pass `--apply`) and the GitHub Actions workflow `.github/workflows/de
    | `TOOLS0_SLACK_BOT_TOKEN` | secret | Slack bot token (`xoxb-...`) |
    | `TOOLS0_SLACK_SIGNING_SECRET` | secret | Slack Basic Information -> Signing Secret; verifies events |
    | `TOOLS0_ENCRYPTION_KEY` | secret | base64 of 32 random bytes (`openssl rand -base64 32`); encrypts stored Google grants. Back it up |
-   | `TOOLS0_ADMIN_PASSWORD` | secret | password for `/admin` and `/` (user `admin`) |
    | `TOOLS0_DATABASE_PASSWORD` | secret | password of role `tools0_app`; generate once: `openssl rand -base64 24 \| tr -d '/+=\n'` |
    | `TOOLS0_GOOGLE_OAUTH_CLIENT_ID`, `TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET` | secret | Google OAuth web client for Drive sign-in |
    | `TOOLS0_CRON_TOKEN` | secret, optional | reserved; jobs replace internal endpoints so nothing needs it yet |
-   | `TOOLS0_ZER0_CLIENT_SECRET` | secret, optional | tools0's OIDC client secret at Zer0 (Sign in with Google) |
-   | `TOOLS0_ZER0_ISSUER`, `TOOLS0_ZER0_CLIENT_ID` | variable, optional | Zer0's public URL; tools0's client id at Zer0 (`tools0`). Unset issuer = no Zer0 identity |
+   | `TOOLS0_ZER0_CLIENT_SECRET` | secret | tools0's OIDC client secret at Zer0 (Sign in with Google) |
+   | `TOOLS0_ZER0_ISSUER`, `TOOLS0_ZER0_CLIENT_ID` | variable | Zer0's public URL; tools0's client id at Zer0 (`tools0`). Required: the deploy and the app refuse to run without them |
    | `TOOLS0_ZER0_TENANT`, `TOOLS0_ZER0_TENANT_MAP` | variable, optional | Zer0 tenant hint for sign-in; `zer0slug:tools0slug` mapping when slugs differ |
-   | `TOOLS0_REQUIRE_IDENTITY`, `TOOLS0_LEGACY_LOGIN` | variable, optional | default `false`; blank = old sign-ins on only while Zer0 sign-in is off (see [spec/zer0-identity.md](spec/zer0-identity.md)) |
    | `TOOLS0_PUBLIC_URL` | variable, optional | default `https://tools0.smalltech.in` |
    | `TOOLS0_TENANT_SLUG`, `TOOLS0_TENANT_NAME` | variable, optional | default `smalltech`, `smallTech` |
    | `TOOLS0_MONTHLY_BUDGET_USD`, `TOOLS0_ANTHROPIC_MODEL` | variable, optional | default `100`, `claude-sonnet-5-5` |
@@ -620,7 +613,7 @@ open `/admin/sources` on the hosted URL and connect Google Drive.
 
 - `deploy/deploy.sh --step verify` (read-only): service URL, `curl /health` (expect `{"status":"UP"}`; the first call
   after idle takes a few seconds), the Scheduler jobs.
-- Log in at `/admin` as user `admin` with the value of the GitHub secret `TOOLS0_ADMIN_PASSWORD`.
+- Sign in at `/admin` with Google via Zer0 (you need the tools0 role `admin` in Zer0).
 - Rollback: `deploy/deploy.sh rollback` lists revisions; `deploy/deploy.sh --apply rollback <REVISION>` sends all traffic
   to one. The database is not rolled back (migrations only move forward), and the jobs keep the image they were last
   deployed with until `deploy/deploy.sh --apply --step jobs`.
@@ -631,7 +624,7 @@ open `/admin/sources` on the hosted URL and connect Google Drive.
 
 `PORT` (set by Cloud Run; overrides `TOOLS0_PORT`), `TOOLS0_DATABASE_URL` (use `?sslmode=require`),
 `TOOLS0_DATABASE_USER`, `TOOLS0_DATABASE_PASSWORD`, `TOOLS0_AUTO_CREATE_DATABASE` (default `false`), `TOOLS0_DB_POOL_MAX`
-(default 5), `TOOLS0_ADMIN_PASSWORD`, `TOOLS0_SLACK_TRANSPORT` (`socket` default, `http` hosted),
+(default 5), `TOOLS0_ZER0_ISSUER`, `TOOLS0_ZER0_CLIENT_ID`, `TOOLS0_ZER0_CLIENT_SECRET`, `TOOLS0_SLACK_TRANSPORT` (`socket` default, `http` hosted),
 `TOOLS0_SLACK_SIGNING_SECRET`, `TOOLS0_SLACK_HOLD_OPEN_SECONDS` (default 270), `TOOLS0_INTERNAL_SCHEDULER` (default
 `true`; `false` hosted), `TOOLS0_SYNC_JOB_NAME`, `TOOLS0_GCP_PROJECT`, `TOOLS0_GCP_REGION` (the last three: "Sync now"
 starts the job). With none of the new settings set, tools0 behaves exactly as on a laptop: Socket Mode, in-process

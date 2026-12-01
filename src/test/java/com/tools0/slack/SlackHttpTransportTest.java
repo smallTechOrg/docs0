@@ -105,7 +105,7 @@ class SlackHttpTransportTest {
     private void build(String botToken, String signingSecret, int holdOpenSeconds) {
         Tools0Properties props = new Tools0Properties(new Tools0Properties.Tenant("smalltech", "smallTech"), null, null,
                 new Tools0Properties.Slack(botToken, "", "", "", signingSecret, "http", holdOpenSeconds), null, null,
-                "", "https://tools0.example", "");
+                "", "https://tools0.example");
         gateway = new SlackGateway(props, workspaces, pilot, questions, reactions, actions);
         SlackHttpEvents events = new SlackHttpEvents(gateway, workspaces);
         mvc = MockMvcBuilders.standaloneSetup(new SlackEventsController(props, events, CLOCK)).build();

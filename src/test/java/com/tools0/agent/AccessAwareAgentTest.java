@@ -66,7 +66,7 @@ class AccessAwareAgentTest extends IntegrationTest {
     private AgentService service() {
         Tools0Properties properties = new Tools0Properties(null, new Tools0Properties.Anthropic("test-key",
                 "claude-sonnet-5-5", new BigDecimal("2.00"), new BigDecimal("10.00"), 12),
-                null, null, null, null, null, null, null);
+                null, null, null, null, null, null);
         return new AgentService(llm, search, properties, Clock.fixed(Instant.parse("2026-11-17T09:30:00Z"), ZoneOffset.UTC));
     }
 

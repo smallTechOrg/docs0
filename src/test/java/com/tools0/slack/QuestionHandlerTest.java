@@ -58,7 +58,7 @@ class QuestionHandlerTest {
                 new Tools0Properties.Anthropic("", "test-model", new BigDecimal("2"), new BigDecimal("10"), 12),
                 new Tools0Properties.Budget(monthlyBudget),
                 new Tools0Properties.Slack("", ""),
-                new Tools0Properties.Drive(15, false), null, "", "", "");
+                new Tools0Properties.Drive(15, false), null, "", "");
         return new QuestionHandler(new TenantService(jdbc), agent, knowledge, new BudgetService(jdbc, props),
                 new ConversationRepository(jdbc), new InteractionRepository(jdbc), slack, correctionFlow(props),
                 new com.tools0.action.PendingActionRepository(jdbc), new IdentityService(jdbc, slack),

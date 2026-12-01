@@ -516,10 +516,10 @@ class InsightsPageTest extends com.tools0.Phase6IntegrationTest {
     }
 
     @Test
-    void theInsightsPageIsForThisMachineOnlyWithoutAPassword() throws Exception {
-        mvc.perform(get("/admin/insights").with(r -> {
-            r.setRemoteAddr("203.0.113.9");
+    void theInsightsPageNeedsAZer0Session() throws Exception {
+        mvc.perform(get("/admin/insights").header(TestAdmin.ANONYMOUS, "1").with(r -> {
+            r.setRemoteAddr("127.0.0.1");
             return r;
-        })).andExpect(status().isForbidden());
+        })).andExpect(status().isUnauthorized());
     }
 }

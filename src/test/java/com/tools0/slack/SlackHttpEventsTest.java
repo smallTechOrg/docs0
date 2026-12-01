@@ -78,7 +78,7 @@ class SlackHttpEventsTest {
                 .thenReturn(CompletableFuture.completedFuture(null));
         Tools0Properties props = new Tools0Properties(new Tools0Properties.Tenant("smalltech", "smallTech"), null, null,
                 new Tools0Properties.Slack("", "", "client", "client-secret", SECRET), null, null, "",
-                "https://tools0.example", "");
+                "https://tools0.example");
         gateway = new SlackGateway(props, workspaces, null, questions, reactions, actions);
         SlackHttpEvents events = new SlackHttpEvents(gateway, workspaces);
         mvc = MockMvcBuilders.standaloneSetup(new SlackEventsController(props, events, CLOCK)).build();

@@ -7,8 +7,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Single-tenant compatibility layer: maps the configured {@code tools0.tenant.*} to a tenant, creating it on first
- * use. It serves the pilot deployment only: the password-protected admin pages, the public status page and the
- * Socket Mode Slack connection. Nothing else may use it; a test enforces that.
+ * use. It serves the single-company deployment only: the status page and the Slack connection of the pilot app. Nothing else may use it; a test enforces that.
  */
 @Component
 public class LocalTenantResolver {

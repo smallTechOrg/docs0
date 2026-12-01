@@ -1,12 +1,11 @@
 package com.tools0.web.slack;
 
 import com.tools0.slack.FakeSlackOAuth;
-import com.tools0.slack.FakeSlackSignIn;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 
-/** Slack's OAuth and sign-in endpoints and the clock, replaced with fakes in a full application context. */
+/** Slack's OAuth endpoint and the clock, replaced with fakes in a full application context. */
 @TestConfiguration
 public class MultiTenantTestConfig {
 
@@ -14,12 +13,6 @@ public class MultiTenantTestConfig {
     @Primary
     FakeSlackOAuth fakeSlackOAuth() {
         return new FakeSlackOAuth();
-    }
-
-    @Bean
-    @Primary
-    FakeSlackSignIn fakeSlackSignIn() {
-        return new FakeSlackSignIn();
     }
 
     @Bean

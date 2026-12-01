@@ -27,7 +27,7 @@ class UsageLogBudgetTest {
 
     private BudgetService budget(String cap) {
         return new BudgetService(jdbc, new Tools0Properties(new Tools0Properties.Tenant("smalltech", "smallTech"), null,
-                new Tools0Properties.Budget(new BigDecimal(cap)), null, null, null, "", "", ""));
+                new Tools0Properties.Budget(new BigDecimal(cap)), null, null, null, "", ""));
     }
 
     @Test
@@ -68,7 +68,7 @@ class UsageLogBudgetTest {
 
     private BudgetService budgetAt(String cap, String now) {
         return new BudgetService(jdbc, new Tools0Properties(new Tools0Properties.Tenant("smalltech", "smallTech"), null,
-                new Tools0Properties.Budget(new BigDecimal(cap)), null, null, null, "", "", ""),
+                new Tools0Properties.Budget(new BigDecimal(cap)), null, null, null, "", ""),
                 java.time.Clock.fixed(Instant.parse(now), java.time.ZoneOffset.UTC));
     }
 

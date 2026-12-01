@@ -255,10 +255,10 @@ class AdminIsolationTest extends Phase6IntegrationTest {
 
     @Test
     void withoutASignedInPrincipalTheAdminPagesAreRefused() throws Exception {
-        // From a non-local address with no password set, the configured sign-in lets nobody in.
-        mvc.perform(get("/admin/corrections").with(request -> {
-            request.setRemoteAddr("203.0.113.9");
+        // No Zer0 session: nobody gets in, not even from this machine.
+        mvc.perform(get("/admin/corrections").header(com.tools0.web.admin.TestAdmin.ANONYMOUS, "1").with(request -> {
+            request.setRemoteAddr("127.0.0.1");
             return request;
-        })).andExpect(status().isForbidden());
+        })).andExpect(status().isUnauthorized());
     }
 }

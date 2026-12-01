@@ -20,8 +20,8 @@ import org.springframework.web.servlet.view.RedirectView;
 
 /**
  * The Model page: which model provider the whole deployment uses. Anthropic (from the environment) or any
- * OpenAI-compatible endpoint. Only the operator (the password login) may change it, because it applies to every
- * tenant; a workspace admin signed in with Slack sees it read-only.
+ * OpenAI-compatible endpoint. Only the operator may change it, because it applies to every tenant; in a
+ * multi-company deployment a company's admin sees it read-only.
  */
 @Controller
 public class ModelController {
@@ -42,15 +42,11 @@ public class ModelController {
     }
 
     /**
-     * The operator: the password sign-in, or, in a single-company deployment, an admin signed in through Zer0 (there
-     * is only one workspace, so they run the deployment). A Slack or Zer0 admin of one company among several does not
-     * change the model for everyone.
+     * The operator: in a single-company deployment, the admin signed in through Zer0 (there is only one workspace, so
+     * they run the deployment). An admin of one company among several does not change the model for everyone.
      */
     boolean operator(AdminPrincipal admin) {
-        if (admin.zer0Subject() != null) {
-            return !props.multiTenant();
-        }
-        return admin.slackUserId() == null;
+        return !props.multiTenant();
     }
 
     @GetMapping(PAGE)

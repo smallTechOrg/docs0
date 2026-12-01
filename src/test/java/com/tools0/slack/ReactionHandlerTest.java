@@ -37,7 +37,7 @@ class ReactionHandlerTest {
     void setUp() {
         tenantId = TestDatabase.resetWithTenant();
         Tools0Properties props = new Tools0Properties(new Tools0Properties.Tenant("smalltech", "smallTech"), null, null,
-                null, null, null, "", "", "");
+                null, null, null, "", "");
         feedback = new FeedbackRepository(jdbc);
         handler = new ReactionHandler(new InteractionRepository(jdbc), feedback, slack);
         Conversation thread = TestData.conversation(jdbc, tenantId, CHANNEL, "100.1", false);

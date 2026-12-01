@@ -56,7 +56,10 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
         "tools0.google.oauth-client-id=" + DriveTestSetup.CLIENT_ID,
         "tools0.google.oauth-client-secret=" + DriveTestSetup.CLIENT_SECRET,
         "tools0.slack.bot-token=xoxb-test-token",
-        "tools0.slack.transport=http", "tools0.slack.signing-secret=testsecret"})
+        "tools0.slack.transport=http", "tools0.slack.signing-secret=testsecret",
+        // Slack over HTTP is hosted mode, which does not start without Zer0 (never called here).
+        "tools0.zer0.issuer=https://zer0.example.test", "tools0.zer0.client-id=tools0",
+        "tools0.zer0.client-secret=zer0-secret-1"})
 class SyncNowHttpTransportTest extends Phase6IntegrationTest {
 
     @MockitoBean JobLauncher launcher;

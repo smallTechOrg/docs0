@@ -5,19 +5,22 @@ tokens. tools0 implements the **agent side** of the Zer0 identity contract v1 ex
 endpoints and semantics are the contract's. tools0 never stores Zer0's data; it verifies the claims and decides
 itself.
 
-Everything here is off while `TOOLS0_ZER0_ISSUER` is unset: no identity checks, today's admin sign-in.
+Zer0 is the only way in. "Sign in with Google" via Zer0 is the only admin sign-in, and every MCP `tools/call` needs
+a valid `X-Zer0-Identity`. There are no switches and no fallback: Sign in with Slack for admins, the operator
+password (`TOOLS0_ADMIN_PASSWORD`), the "this machine" shortcut, the per-tenant admin email list and the former
+`TOOLS0_LEGACY_LOGIN` / `TOOLS0_REQUIRE_IDENTITY` settings are removed. Hosted mode (an https `TOOLS0_PUBLIC_URL`,
+multi-tenant mode, or Slack over HTTP) refuses to start without issuer, client id and secret (`Zer0Startup`).
+Locally they may be unset; then nobody can sign in and every tool call is refused.
 
 ## Settings
 
 | Variable | Kind | Meaning |
 |---|---|---|
-| `TOOLS0_ZER0_ISSUER` | variable | Zer0's public base URL, the `iss` of its tokens. Discovery at `{iss}/.well-known/openid-configuration`. |
-| `TOOLS0_ZER0_CLIENT_ID` | variable | tools0's OIDC client id at Zer0 (normally `tools0`). |
-| `TOOLS0_ZER0_CLIENT_SECRET` | **secret** | tools0's OIDC client secret. |
+| `TOOLS0_ZER0_ISSUER` | variable, required when hosted | Zer0's public base URL, the `iss` of its tokens. Discovery at `{iss}/.well-known/openid-configuration`. |
+| `TOOLS0_ZER0_CLIENT_ID` | variable, required when hosted | tools0's OIDC client id at Zer0 (normally `tools0`). |
+| `TOOLS0_ZER0_CLIENT_SECRET` | **secret**, required when hosted | tools0's OIDC client secret. |
 | `TOOLS0_ZER0_TENANT` | variable, optional | A Zer0 tenant slug sent to Zer0 as `tenant=` at sign-in; when set, only that Zer0 tenant may sign in to the admin pages. |
 | `TOOLS0_ZER0_TENANT_MAP` | variable, optional | `zer0slug:tools0slug,...` for Zer0 tenants whose slug differs from the tools0 tenant's slug. Unlisted slugs map to the same slug. |
-| `TOOLS0_REQUIRE_IDENTITY` | variable | `false` (default): an MCP tool call without `X-Zer0-Identity` runs as before (logged "no identity"). `true`: it is refused. A call **with** the header is always verified. |
-| `TOOLS0_LEGACY_LOGIN` | variable | `true` keeps the older admin sign-ins (Sign in with Slack in multi-tenant mode, the operator password over HTTP Basic, loopback access without a password). Blank: `true` while Zer0 sign-in is not configured, `false` once issuer, client id and secret are set. |
 
 Bound in `Zer0Properties` (`tools0.zer0.*`, `application.yml`), kept apart from `Tools0Properties` like
 `HostedProperties`.
@@ -39,7 +42,7 @@ Bound in `Zer0Properties` (`tools0.zer0.*`, `application.yml`), kept apart from 
 Zer0 keeps sending the per-tenant MCP bearer token (service authentication, unchanged; it pins the tools0
 tenant) and adds `X-Zer0-Identity`. On every `tools/call`:
 
-1. No header: allowed as before when `TOOLS0_REQUIRE_IDENTITY=false`; refused when `true`.
+1. No header: refused ("tools0 needs to know who is asking").
 2. Header present: verified as above. Then the claim `tenant`, mapped through `TOOLS0_ZER0_TENANT_MAP`, must equal
    the slug of the MCP token's tenant. A person from another tenant, or a tenant tools0 does not know, is refused.
 3. Role per tool (`viewer < editor < admin`, the highest role in `roles` counts):
@@ -56,9 +59,8 @@ shared knowledge only.
 
 ## B. Admin sign-in ("Sign in with Google" via Zer0)
 
-With issuer, client id and secret set, `/admin/login` shows **Sign in with Google** (and, while
-`TOOLS0_LEGACY_LOGIN=true`, "Sign in with Slack" in multi-tenant mode and "Operator password" when
-`TOOLS0_ADMIN_PASSWORD` is set). A signed-out browser asking for an admin page is sent there.
+`/admin/login` shows **Sign in with Google** and nothing else (without the Zer0 settings it says sign-in is not
+enabled). A signed-out browser asking for an admin page is sent there; other clients get 401.
 
 1. `GET /auth/zer0/login` (`Zer0LoginController`): random `state`, `nonce` and PKCE `code_verifier` (256 bits each)
    are kept in the server-side session with the time; the browser goes to Zer0's `authorization_endpoint` with
@@ -77,15 +79,14 @@ With issuer, client id and secret set, `/admin/login` shows **Sign in with Googl
 
 Roles are checked at sign-in. A role removed in Zer0 takes effect at the next sign-in (at most 12 hours).
 
-**AdminEmails is not used for Zer0 sign-in.** Zer0's tenant owners grant the tools0 `admin` role, which covers
-bootstrap; the per-tenant admin email list stays only for Sign in with Slack (legacy). The Model page (which
-applies to every tenant) is editable by a Zer0 admin only in a single-company deployment; in multi-tenant mode it
-stays operator-only, as for Slack admins.
+**Who is an admin is decided in Zer0 only.** Zer0's tenant owners grant the tools0 `admin` role, which covers
+bootstrap. The column `tenant.admin_emails` is no longer read or written (left in place, no destructive migration).
+The Model page (which applies to every tenant) is editable only in a single-company deployment; in multi-tenant
+mode nobody can change it from the admin pages.
 
-`AdminGuard` asks `Zer0AdminSessions` first and the existing `AdminAuthenticator` (Slack, operator password,
-loopback) only while legacy login is on. `/admin/login`, `/admin/login/slack` and `/admin/login/callback` are
-outside the guard when Zer0 sign-in or multi-tenant mode is on; `/auth/zer0/*` is outside `/admin`. In the hosted
-pilot the status page `/` needs the same sign-in, and `/health` says only UP.
+`AdminGuard` accepts only a `Zer0AdminSessions` session. `/admin/login` is outside the guard; `/auth/zer0/*` is
+outside `/admin`. In a single-company deployment the status page `/` needs the same sign-in. Hosted, `/health`
+says only UP.
 
 **Register at Zer0** the redirect URI `<TOOLS0_PUBLIC_URL>/auth/zer0/callback`, for the hosted service
 `https://tools0.smalltech.in/auth/zer0/callback`.
@@ -96,10 +97,12 @@ pilot the status page `/` needs the same sign-in, and `/health` says only UP.
 a token endpoint that checks client_secret_basic, the redirect URI and the PKCE verifier on a loopback HTTP
 server). Covered: valid token; wrong `aud`; wrong `iss`; expired (and 60 s skew); bad signature; unknown `kid`
 (refetch once, rate limited); wrong `typ`; wrong `tenant` and a tenant different from the MCP token's; missing
-role; viewer vs editor; header missing with REQUIRE_IDENTITY false and true; audience filtering unchanged; and for
+role; viewer vs editor; header missing (always refused); audience filtering unchanged; and for
 the sign-in: authorize parameters, state mismatch/missing/reuse, nonce mismatch, PKCE (a code bound to another
 challenge fails), code exchange failure, cancel, wrong aud/iss/expired/forged ID token, non-admin roles, unknown
-tenant, legacy login on and off.
+tenant, no other credential (Basic password, loopback, Slack paths) opening the admin pages. `Zer0StartupTest`
+checks that hosted mode refuses to start without the Zer0 settings. Other admin page tests start from the session a
+Zer0 sign-in leaves (`TestAdmin`, `AutoAdminSignIn`).
 
 Not verified against the real Zer0 (it is being built in parallel): the exact error bodies of its token endpoint,
 and whether it sends `aud` as a string or a list (both are accepted).

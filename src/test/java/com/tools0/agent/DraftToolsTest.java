@@ -324,7 +324,7 @@ class DraftToolsTest extends IntegrationTest {
     private AgentService service(ScriptedLlm llm) {
         Tools0Properties properties = new Tools0Properties(null, new Tools0Properties.Anthropic("test-key",
                 "claude-sonnet-5-5", new BigDecimal("2.00"), new BigDecimal("10.00"), 12),
-                null, null, null, null, null, null, null);
+                null, null, null, null, null, null);
         return new AgentService(llm, new FakeKnowledge(), properties, (t, q, l) -> List.of(), tools,
                 Clock.fixed(Instant.parse("2026-11-17T09:30:00Z"), ZoneOffset.UTC));
     }
