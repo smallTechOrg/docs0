@@ -28,20 +28,19 @@ jobs:
       postgres:
         image: postgres:17 # production runs on Cloud SQL Postgres 17
         env:
-          POSTGRES_USER: tools0
-          POSTGRES_PASSWORD: tools0
-          POSTGRES_DB: tools0_test
+          POSTGRES_PASSWORD: postgres
+          # The tests connect like a developer's local Postgres does: as the OS user with an empty password
+          # (TestDatabase, DatabaseBootstrapTest, application.yml defaults). Trust auth on this throwaway container.
+          POSTGRES_HOST_AUTH_METHOD: trust
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U tools0 -d tools0_test"
+          --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
     env:
       TOOLS0_TEST_DATABASE_URL: jdbc:postgresql://localhost:5432/tools0_test
-      TOOLS0_DATABASE_USER: tools0
-      TOOLS0_DATABASE_PASSWORD: tools0
     steps:
       - uses: actions/checkout@v4
 
@@ -50,6 +49,13 @@ jobs:
           distribution: temurin
           java-version: "25" # pom.xml <java.version>, Dockerfile eclipse-temurin:25
           cache: maven
+
+      - name: Create the test role and database
+        run: |
+          # Superuser: DatabaseBootstrapTest creates and drops scratch databases owned by this role.
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE \"$(whoami)\" LOGIN SUPERUSER" \
+            -c "CREATE DATABASE tools0_test OWNER \"$(whoami)\""
 
       - name: Test
         run: ./mvnw -B test
