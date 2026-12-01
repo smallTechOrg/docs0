@@ -2,6 +2,7 @@ package com.tools0.web.mcp;
 
 import com.tools0.mcp.DocsTools;
 import com.tools0.mcp.McpTokens;
+import com.tools0.zer0.McpIdentityGate;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
@@ -39,10 +40,12 @@ public class McpController {
 
     private final McpTokens tokens;
     private final DocsTools tools;
+    private final McpIdentityGate identity;
 
-    public McpController(McpTokens tokens, DocsTools tools) {
+    public McpController(McpTokens tokens, DocsTools tools, McpIdentityGate identity) {
         this.tokens = tokens;
         this.tools = tools;
+        this.identity = identity;
     }
 
     @GetMapping("/mcp")
@@ -88,7 +91,8 @@ public class McpController {
             case "initialize" -> json(HttpStatus.OK, result(id, initialize(params)));
             case "ping" -> json(HttpStatus.OK, result(id, Map.of()));
             case "tools/list" -> json(HttpStatus.OK, result(id, Map.of("tools", tools.definitions())));
-            case "tools/call" -> json(HttpStatus.OK, result(id, call(tenantId, params)));
+            case "tools/call" -> json(HttpStatus.OK, result(id, call(tenantId, params,
+                    request.getHeader(McpIdentityGate.HEADER))));
             default -> json(HttpStatus.OK, error(id, -32601, "Method not found: " + method));
         };
     }
@@ -105,12 +109,16 @@ public class McpController {
         return out;
     }
 
-    private Map<String, Object> call(long tenantId, JsonObject params) {
+    private Map<String, Object> call(long tenantId, JsonObject params, String identityHeader) {
         String name = params.get("name") != null && params.get("name").isJsonPrimitive()
                 ? params.get("name").getAsString() : null;
         JsonObject args = params.get("arguments") instanceof JsonObject a ? a : new JsonObject();
-        DocsTools.Outcome outcome = tools.call(tenantId, name, args);
-        log.info("MCP tool call: tenant={} tool={} error={}", tenantId, name, outcome.error() != null);
+        // Who may use tools0 (Zer0 identity); which documents they may see is still the audience in the arguments.
+        McpIdentityGate.Decision decision = identity.check(tenantId, name, identityHeader);
+        DocsTools.Outcome outcome = decision.allowed() ? tools.call(tenantId, name, args)
+                : DocsTools.Outcome.fail(decision.reason());
+        log.info("MCP tool call: tenant={} tool={} sub={} error={}", tenantId, name,
+                decision.identity() == null ? "-" : decision.identity().sub(), outcome.error() != null);
         Map<String, Object> out = new LinkedHashMap<>();
         if (outcome.error() != null) {
             out.put("content", List.of(Map.of("type", "text", "text", outcome.error())));

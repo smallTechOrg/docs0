@@ -53,10 +53,13 @@ public class AdminLoginController {
     private final SlackMessengers messengers;
     private final Clock clock;
     private final IpRateLimiter limiter;
+    private final com.tools0.zer0.Zer0Properties zer0;
 
     public AdminLoginController(Tools0Properties props, SlackSignIn signIn, TenantService tenants,
-            SlackWorkspaces workspaces, SlackMessengers messengers, Clock clock, IpRateLimiter limiter) {
+            SlackWorkspaces workspaces, SlackMessengers messengers, Clock clock, IpRateLimiter limiter,
+            com.tools0.zer0.Zer0Properties zer0) {
         this.limiter = limiter;
+        this.zer0 = zer0;
         this.props = props;
         this.signIn = signIn;
         this.tenants = tenants;
@@ -65,9 +68,26 @@ public class AdminLoginController {
         this.clock = clock;
     }
 
+    /**
+     * The sign-in page. With Zer0 configured it offers "Sign in with Google" (and, while TOOLS0_LEGACY_LOGIN is on,
+     * the older ways in); without Zer0 it goes straight to Slack as before.
+     */
     @GetMapping("/admin/login")
     public Object login(HttpServletRequest request) {
-        if (!props.multiTenant()) {
+        if (zer0.webSignIn()) {
+            ModelAndView page = new ModelAndView("login");
+            boolean legacy = zer0.legacyLoginEnabled();
+            page.addObject("slack", legacy && props.multiTenant());
+            page.addObject("password", legacy && props.adminPasswordSet());
+            return page;
+        }
+        return slack(request);
+    }
+
+    /** Starts Sign in with Slack (the older sign-in; with Zer0 configured only while TOOLS0_LEGACY_LOGIN is on). */
+    @GetMapping("/admin/login/slack")
+    public Object slack(HttpServletRequest request) {
+        if (!slackLoginOn()) {
             return notEnabled();
         }
         if (!limiter.allow(request)) {
@@ -85,7 +105,7 @@ public class AdminLoginController {
     public Object callback(HttpServletRequest request, @RequestParam(name = "state", required = false) String state,
             @RequestParam(name = "code", required = false) String code,
             @RequestParam(name = "error", required = false) String error) {
-        if (!props.multiTenant()) {
+        if (!slackLoginOn()) {
             return notEnabled();
         }
         if (!limiter.allow(request)) {
@@ -153,6 +173,10 @@ public class AdminLoginController {
             session.invalidate();
         }
         return new RedirectView("/", true);
+    }
+
+    private boolean slackLoginOn() {
+        return props.multiTenant() && (!zer0.webSignIn() || zer0.legacyLoginEnabled());
     }
 
     /** Email on the tenant's list, or a workspace admin or owner according to Slack. */

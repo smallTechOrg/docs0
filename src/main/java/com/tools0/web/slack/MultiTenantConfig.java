@@ -17,9 +17,17 @@ public class MultiTenantConfig {
     private static final Logger log = LoggerFactory.getLogger(MultiTenantConfig.class);
 
     private final Tools0Properties props;
+    private final com.tools0.zer0.Zer0Properties zer0;
 
+    /** Without Zer0 settings (tests that build the config by hand). */
     public MultiTenantConfig(Tools0Properties props) {
+        this(props, new com.tools0.zer0.Zer0Properties(null, null, null, null, null, false, null));
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public MultiTenantConfig(Tools0Properties props, com.tools0.zer0.Zer0Properties zer0) {
         this.props = props;
+        this.zer0 = zer0;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -34,11 +42,11 @@ public class MultiTenantConfig {
         }
     }
 
-    /** Admin sessions: HttpOnly, SameSite=Lax, Secure when the public URL is https. */
+    /** Admin sessions (Slack or Zer0 sign-in): HttpOnly, SameSite=Lax, Secure when the public URL is https. */
     @Bean
     ServletContextInitializer adminSessionCookie() {
         return servletContext -> {
-            if (props.multiTenant()) {
+            if (props.multiTenant() || zer0.webSignIn()) {
                 configure(servletContext.getSessionCookieConfig(), props.publicUrlIsHttps());
             }
         };

@@ -53,5 +53,13 @@ tools0:
     oauth-client-id: ""
     oauth-client-secret: ""
   encryption-key: ""
+  zer0:
+    issuer: ""
+    client-id: ""
+    client-secret: ""
+    tenant: ""
+    tenant-map: ""
+    require-identity: false
+    legacy-login: ""
   public-url: http://localhost:8080
   admin-password: ""

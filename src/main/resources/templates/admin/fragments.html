@@ -88,7 +88,7 @@
   <a href="/admin/costs" th:classappend="${active == 'costs'} ? 'on'">Costs</a>
   <a href="/admin/agents" th:classappend="${active == 'agents'} ? 'on'">Agents</a>
   <a href="/admin/model" th:classappend="${active == 'model'} ? 'on'">Model</a>
-  <form method="post" action="/admin/logout" th:if="${multiTenant}" style="margin-left:auto">
+  <form method="post" action="/admin/logout" th:if="${signOut}" style="margin-left:auto">
     <input type="hidden" name="_csrf" th:value="${navCsrf}">
     <button type="submit">Sign out</button>
   </form>

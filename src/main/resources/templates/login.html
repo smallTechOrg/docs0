@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>tools0: Sign in</title>
+  <th:block th:replace="~{admin/fragments :: styles}"></th:block>
+</head>
+<body>
+<main>
+  <nav class="top"><a class="brand" href="/">tools0</a></nav>
+  <h1>Sign in to tools0</h1>
+  <div class="card pad" id="login">
+    <p>Sign in with your Google account. Zer0 checks that you are a tools0 admin for your company.</p>
+    <div class="actions">
+      <a class="button primary" id="google" href="/auth/zer0/login">Sign in with Google</a>
+    </div>
+    <div th:if="${slack or password}" style="margin-top:14px">
+      <p class="sub">Other ways in (temporary):</p>
+      <div class="actions">
+        <a class="button" id="slack" th:if="${slack}" href="/admin/login/slack">Sign in with Slack</a>
+        <a class="button" id="password" th:if="${password}" href="/admin?login=password">Operator password</a>
+      </div>
+    </div>
+  </div>
+</main>
+</body>
+</html>

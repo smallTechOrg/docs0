@@ -57,6 +57,7 @@ jobs:
       TOOLS0_GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.TOOLS0_GOOGLE_OAUTH_CLIENT_ID }}
       TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET }}
       TOOLS0_CRON_TOKEN: ${{ secrets.TOOLS0_CRON_TOKEN }}
+      TOOLS0_ZER0_CLIENT_SECRET: ${{ secrets.TOOLS0_ZER0_CLIENT_SECRET }}
       # Variables (environment variables; all optional, deploy.sh has defaults)
       TOOLS0_PUBLIC_URL: ${{ vars.TOOLS0_PUBLIC_URL }}
       TOOLS0_TENANT_SLUG: ${{ vars.TOOLS0_TENANT_SLUG }}
@@ -72,6 +73,13 @@ jobs:
       TOOLS0_NEW_TENANT_BUDGET_USD: ${{ vars.TOOLS0_NEW_TENANT_BUDGET_USD }}
       TOOLS0_TIMEZONE: ${{ vars.TOOLS0_TIMEZONE }}
       TOOLS0_DB_POOL_MAX: ${{ vars.TOOLS0_DB_POOL_MAX }}
+      # Zer0 identity (spec/zer0-identity.md); all unset = no change
+      TOOLS0_ZER0_ISSUER: ${{ vars.TOOLS0_ZER0_ISSUER }}
+      TOOLS0_ZER0_CLIENT_ID: ${{ vars.TOOLS0_ZER0_CLIENT_ID }}
+      TOOLS0_ZER0_TENANT: ${{ vars.TOOLS0_ZER0_TENANT }}
+      TOOLS0_ZER0_TENANT_MAP: ${{ vars.TOOLS0_ZER0_TENANT_MAP }}
+      TOOLS0_REQUIRE_IDENTITY: ${{ vars.TOOLS0_REQUIRE_IDENTITY }}
+      TOOLS0_LEGACY_LOGIN: ${{ vars.TOOLS0_LEGACY_LOGIN }}
     steps:
       - uses: actions/checkout@v4
 

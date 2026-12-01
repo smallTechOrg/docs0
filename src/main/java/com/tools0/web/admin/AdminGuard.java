@@ -17,7 +17,9 @@ import org.springframework.web.servlet.HandlerInterceptor;
  * Guards every request under /admin.
  *
  * <p>Who may enter, and which tenant they administer, is decided by the {@link AdminAuthenticator}; the result is
- * an {@link AdminPrincipal} that controllers receive as a method parameter. The pilot authenticator lets in anyone
+ * an {@link AdminPrincipal} that controllers receive as a method parameter. With Zer0 sign-in configured, a
+ * {@link Zer0AdminSessions} session is accepted first, and the older sign-ins only while TOOLS0_LEGACY_LOGIN allows
+ * them. The pilot authenticator lets in anyone
  * who signs in over HTTP Basic as user "admin" when TOOLS0_ADMIN_PASSWORD is set, and otherwise only requests made
  * directly from this machine.
  *
@@ -37,17 +39,27 @@ public class AdminGuard implements HandlerInterceptor {
     public static final String PRINCIPAL_ATTRIBUTE = "tools0.adminPrincipal";
 
     private final AdminAuthenticator authenticator;
+    private final Zer0AdminSessions zer0;
 
-    public AdminGuard(AdminAuthenticator authenticator) {
+    public AdminGuard(AdminAuthenticator authenticator, Zer0AdminSessions zer0) {
         this.authenticator = authenticator;
+        this.zer0 = zer0;
     }
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
             throws IOException {
-        Optional<AdminPrincipal> principal = authenticator.authenticate(request);
+        // A Zer0 ("Sign in with Google") session first; the older sign-ins only while TOOLS0_LEGACY_LOGIN allows.
+        Optional<AdminPrincipal> principal = zer0.authenticate(request);
+        if (principal.isEmpty() && zer0.legacyAllowed()) {
+            principal = authenticator.authenticate(request);
+        }
         if (principal.isEmpty()) {
-            authenticator.deny(request, response);
+            if (zer0.handlesDenial(request)) {
+                zer0.deny(request, response);
+            } else {
+                authenticator.deny(request, response);
+            }
             return false;
         }
         if (!READ_METHODS.contains(request.getMethod()) && !csrfTokenMatches(request)) {
