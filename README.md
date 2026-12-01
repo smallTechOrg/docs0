@@ -83,7 +83,8 @@ OAuth client, created once:
    - `TOOLS0_GOOGLE_OAUTH_CLIENT_ID` — the client ID
    - `TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET` — the client secret
    - `TOOLS0_ENCRYPTION_KEY` — a key of your own, made with `openssl rand -base64 32`.
-     tools0 encrypts the stored Google sign-in with it.
+     tools0 encrypts the stored Google sign-in with it. To change it later without reconnecting
+     anything, put the old key in `TOOLS0_ENCRYPTION_KEY_PREVIOUS` (see "Rotating `TOOLS0_ENCRYPTION_KEY`").
 5. Start tools0 (see [Run](#run)) and open <http://localhost:8080/admin/sources>. Click
    **Connect Google Drive** and sign in. Pick the folders to index from My Drive, Shared
    with me or your shared drives, then click **Sync now**.
@@ -542,7 +543,8 @@ unless you pass `--apply`) and the GitHub Actions workflow `.github/workflows/de
   |---|---|
   | `TOOLS0_ANTHROPIC_API_KEY` | `tools0-anthropic-api-key` |
   | `TOOLS0_SLACK_BOT_TOKEN` | `tools0-slack-bot-token` |
-  | `TOOLS0_ENCRYPTION_KEY` | `tools0-encryption-key` (encrypts stored grants; never change it without re-encrypting) |
+  | `TOOLS0_ENCRYPTION_KEY` | `tools0-encryption-key` (encrypts stored grants; change it only as in "Rotating `TOOLS0_ENCRYPTION_KEY`" below) |
+  | `TOOLS0_ENCRYPTION_KEY_PREVIOUS` | `tools0-encryption-key-previous` (optional, only during a key rotation; attached only when the secret exists) |
   | `TOOLS0_DATABASE_PASSWORD` | `tools0-database-password` |
   | `TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET` | `tools0-google-oauth-client-secret` |
   | `TOOLS0_ZER0_CLIENT_SECRET` | `tools0-zer0-client-secret` |
@@ -554,6 +556,26 @@ unless you pass `--apply`) and the GitHub Actions workflow `.github/workflows/de
   --data-file=- --project ai-agent-boilerplate0`, or in the console), then deploy again (Actions -> Deploy, steps
   `deploy jobs`): a running revision keeps the value it started with. For the database password, also run
   `deploy/deploy.sh --apply --step db-user` (it sets the role's password from the secret) right before the deploy.
+  `TOOLS0_ENCRYPTION_KEY` is different: stored grants are encrypted with it, so follow the next item.
+- **Rotating `TOOLS0_ENCRYPTION_KEY`.** The optional `TOOLS0_ENCRYPTION_KEY_PREVIOUS` (same format) holds the key
+  being retired. While it is set, tools0 decrypts with the current key and then the previous one, always encrypts
+  with the current key, and at every start (service and jobs) re-encrypts each stored value that only the previous
+  key can read: `source_credential.encrypted_refresh_token`, `source_credential.encrypted_secret`,
+  `slack_installation.encrypted_bot_token` and `model_provider.api_key_encrypted`, one transaction per table. It is
+  idempotent and logs only counts. A value neither key can decrypt is left as it is and counted as unreadable.
+  1. Create the secret `tools0-encryption-key-previous` with the **current** value of `tools0-encryption-key` (copy
+     it in Secret Manager without printing it), and make sure `tools0-run@` can access it like the other secrets.
+  2. Add a new version of `tools0-encryption-key` made with `openssl rand -base64 32`.
+  3. Deploy (steps `deploy jobs`). `deploy.sh` sees that `tools0-encryption-key-previous` exists and attaches it as
+     `TOOLS0_ENCRYPTION_KEY_PREVIOUS`.
+  4. Check the service log for `Key rotation: <table>.<column>: re-encrypted N ...` per column and `Key rotation
+     done: re-encrypted N value(s) ...; M value(s) unreadable`. M should be 0 (anything else was already unreadable
+     before the rotation, and its source needs reconnecting).
+  5. Delete the secret `tools0-encryption-key-previous` and deploy again: `--set-secrets` replaces the whole set, so
+     the variable disappears from the service and jobs. Disable the old version of `tools0-encryption-key`.
+
+  Locally the same works with `.env`: set `TOOLS0_ENCRYPTION_KEY_PREVIOUS` to the old key and
+  `TOOLS0_ENCRYPTION_KEY` to the new one, start tools0 once, check the log, then remove the previous key.
 - **Cost.** A few US dollars a month at current list prices (mostly Cloud Scheduler and the job runtime every 15
   minutes; the service itself is free while idle). Check the Cloud Run pricing page.
 - **No data migrates from your laptop.** The hosted database `tools0` starts empty; documents re-sync from Drive after

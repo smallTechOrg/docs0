@@ -19,6 +19,9 @@
 #   TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET=tools0-google-oauth-client-secret
 #   TOOLS0_ZER0_CLIENT_SECRET=tools0-zer0-client-secret TOOLS0_CRON_TOKEN=tools0-cron-token
 # With --apply the deploy checks that each secret exists (by name only; values are never read or printed).
+# Optional secret, attached only when it exists (checked by name with --apply; a dry run cannot know and says so):
+#   TOOLS0_ENCRYPTION_KEY_PREVIOUS=tools0-encryption-key-previous  (only during a key rotation; README "Rotating
+#   TOOLS0_ENCRYPTION_KEY"). Deleting the secret and deploying again removes the env var: --set-secrets replaces the set.
 # Everything else is a plain environment variable taken from THIS process's environment (GitHub Actions fills it from
 # the `production` environment's variables; see README "Deploying to Cloud Run"). Those values are written to a
 # private temporary file for `--env-vars-file` and are never printed. This script never reads or prints a .env file.
@@ -88,7 +91,13 @@ SECRET_ENV=(TOOLS0_ANTHROPIC_API_KEY=tools0-anthropic-api-key TOOLS0_SLACK_BOT_T
   TOOLS0_ENCRYPTION_KEY=tools0-encryption-key TOOLS0_DATABASE_PASSWORD=tools0-database-password
   TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET=tools0-google-oauth-client-secret TOOLS0_ZER0_CLIENT_SECRET=tools0-zer0-client-secret
   TOOLS0_CRON_TOKEN=tools0-cron-token)
-SET_SECRETS="$(for p in "${SECRET_ENV[@]}"; do printf '%s:latest,' "$p"; done)"; SET_SECRETS="${SET_SECRETS%,}"
+# Attached only when the secret exists in Secret Manager (see resolve_optional_secrets).
+OPTIONAL_SECRET_ENV=(TOOLS0_ENCRYPTION_KEY_PREVIOUS=tools0-encryption-key-previous)
+ATTACHED_SECRET_ENV=("${SECRET_ENV[@]}")
+build_set_secrets() {
+  SET_SECRETS="$(for p in "${ATTACHED_SECRET_ENV[@]}"; do printf '%s:latest,' "$p"; done)"; SET_SECRETS="${SET_SECRETS%,}"
+}
+build_set_secrets
 REQUIRED_ENV=(TOOLS0_GOOGLE_OAUTH_CLIENT_ID TOOLS0_ZER0_ISSUER TOOLS0_ZER0_CLIENT_ID)
 OPTIONAL_ENV=(TOOLS0_SLACK_SIGNING_SECRET TOOLS0_TENANT_SLUG TOOLS0_TENANT_NAME TOOLS0_MONTHLY_BUDGET_USD TOOLS0_ANTHROPIC_MODEL
   TOOLS0_SLACK_HISTORY_DAYS TOOLS0_GRAIN_HISTORY_DAYS TOOLS0_GMAIL_HISTORY_DAYS TOOLS0_PROACTIVE_MAX_PER_HOUR
@@ -135,9 +144,24 @@ check_secrets() {  # apply only: every Secret Manager secret must exist (metadat
   fi
   note "ok: all ${#SECRET_ENV[@]} Secret Manager secrets exist"
 }
+resolve_optional_secrets() {  # attach each optional secret that exists (metadata only; values are never read)
+  local p
+  ATTACHED_SECRET_ENV=("${SECRET_ENV[@]}")
+  for p in "${OPTIONAL_SECRET_ENV[@]}"; do
+    if [ "$APPLY" -ne 1 ]; then
+      note "optional secret ${p#*=} (${p%%=*}): attached only if it exists; a dry run does not check, so the command below omits it"
+    elif gcloud secrets describe "${p#*=}" --project "$PROJECT" --format='value(name)' >/dev/null 2>&1; then
+      ATTACHED_SECRET_ENV+=("$p"); note "optional secret ${p#*=} exists: attaching it as ${p%%=*}"
+    else
+      note "optional secret ${p#*=} does not exist: ${p%%=*} is not set (normal outside a key rotation)"
+    fi
+  done
+  build_set_secrets
+}
 describe_env() {
   note "runtime service account: $SA"
   note "secrets from Secret Manager (env name=secret, version latest): ${SECRET_ENV[*]}"
+  note "optional secrets (attached only when they exist): ${OPTIONAL_SECRET_ENV[*]}"
   note "env vars (names only; values come from this process's environment and are never printed):"
   note "  from environment, required: ${REQUIRED_ENV[*]}"
   note "  from environment, optional (skipped when empty): ${OPTIONAL_ENV[*]}"
@@ -171,6 +195,7 @@ step_deploy() {
   done
   describe_env
   if [ "$APPLY" -eq 1 ]; then make_env_file; check_secrets; fi
+  resolve_optional_secrets
   note "Direct VPC egress to the private Cloud SQL IP, same as the sibling services: --network/--subnet default, private-ranges-only"
   note "startup probe: /health, up to 18 x 10 s = 3 minutes (first boot creates the database and runs the migrations)."
   note "   If this gcloud version rejects --startup-probe, use 'gcloud beta run deploy'; Cloud Run's default TCP probe (up to 240 s) also works."
@@ -189,6 +214,7 @@ step_jobs() {
   note "$SYNC_JOB runs '--tools0.job=sync'; $DIGEST_JOB runs '--tools0.job=digest'"
   describe_env
   if [ "$APPLY" -eq 1 ]; then make_env_file; check_secrets; fi
+  resolve_optional_secrets
   local name arg
   for pair in "$SYNC_JOB:sync" "$DIGEST_JOB:digest"; do
     name="${pair%%:*}"; arg="${pair##*:}"

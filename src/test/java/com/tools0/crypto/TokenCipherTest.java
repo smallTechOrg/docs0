@@ -93,4 +93,38 @@ class TokenCipherTest {
         }
         assertThat(new TokenCipher(" " + KEY + "\n").available()).isTrue();
     }
+
+    @Test
+    void duringARotationValuesUnderEitherKeyDecryptButNewValuesUseTheCurrentKey() {
+        String underOld = new TokenCipher(OTHER_KEY).encrypt("old-token");
+        String underNew = new TokenCipher(KEY).encrypt("new-token");
+        TokenCipher rotating = new TokenCipher(KEY, OTHER_KEY);
+
+        assertThat(rotating.hasPreviousKey()).isTrue();
+        assertThat(rotating.decrypt(underOld)).isEqualTo("old-token");
+        assertThat(rotating.decrypt(underNew)).isEqualTo("new-token");
+        assertThat(rotating.keyFor(underOld)).isEqualTo(TokenCipher.KeyMatch.PREVIOUS);
+        assertThat(rotating.keyFor(underNew)).isEqualTo(TokenCipher.KeyMatch.CURRENT);
+        // encrypt() always uses the current key: the current key alone reads it, the previous key alone does not.
+        String fresh = rotating.encrypt("fresh");
+        assertThat(new TokenCipher(KEY).decrypt(fresh)).isEqualTo("fresh");
+        assertThatThrownBy(() -> new TokenCipher(OTHER_KEY).decrypt(fresh)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void aValueUnderNeitherKeyFailsWithoutDetailAndABadPreviousKeyIsIgnored() {
+        String foreign = new TokenCipher(key('z')).encrypt("token");
+        TokenCipher rotating = new TokenCipher(KEY, OTHER_KEY);
+
+        assertThat(rotating.keyFor(foreign)).isEqualTo(TokenCipher.KeyMatch.NONE);
+        assertThat(rotating.keyFor("not base64 !!")).isEqualTo(TokenCipher.KeyMatch.NONE);
+        assertThatThrownBy(() -> rotating.decrypt(foreign)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Stored value cannot be decrypted").hasNoCause();
+
+        TokenCipher badPrevious = new TokenCipher(KEY, "not base64 !!");
+        assertThat(badPrevious.available()).isTrue();
+        assertThat(badPrevious.hasPreviousKey()).isFalse();
+        assertThat(new TokenCipher(KEY, null).hasPreviousKey()).isFalse();
+        assertThat(new TokenCipher(KEY, "").hasPreviousKey()).isFalse();
+    }
 }
