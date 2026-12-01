@@ -122,6 +122,9 @@ tools0:
     tenant-map: ${TOOLS0_ZER0_TENANT_MAP:}
   # Base64 of 32 random bytes. Encrypts the stored Google grant.
   encryption-key: ${TOOLS0_ENCRYPTION_KEY:}
+  # Optional: the key being rotated out (same format). While set, values stored under it still decrypt, and every
+  # stored value is re-encrypted with TOOLS0_ENCRYPTION_KEY at startup. Remove it once the log shows the rotation done.
+  encryption-key-previous: ${TOOLS0_ENCRYPTION_KEY_PREVIOUS:}
   # Where a browser reaches this app. The Google redirect URI is <public-url>/admin/sources/google/callback.
   # An https URL means hosted mode: Zer0 must be configured and /health shows only UP.
   public-url: ${TOOLS0_PUBLIC_URL:http://localhost:${server.port}}

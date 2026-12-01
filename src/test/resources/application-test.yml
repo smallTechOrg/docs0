@@ -53,6 +53,7 @@ tools0:
     oauth-client-id: ""
     oauth-client-secret: ""
   encryption-key: ""
+  encryption-key-previous: ""
   zer0:
     issuer: ""
     client-id: ""

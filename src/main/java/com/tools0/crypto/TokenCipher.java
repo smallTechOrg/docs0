@@ -9,12 +9,18 @@ import java.util.Base64;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
  * Encrypts stored grants with AES-256-GCM. Output is base64(nonce || ciphertext) with a
  * fresh random 12-byte nonce per call. Never logs keys or plaintext.
+ *
+ * <p>Key rotation: {@code TOOLS0_ENCRYPTION_KEY_PREVIOUS} (optional, same format) is the key being retired.
+ * {@link #decrypt} tries the current key first and then the previous one; {@link #encrypt} always uses the current
+ * key. {@link KeyRotation} rewrites every stored value under the current key at startup while a previous key is set.
  */
 @Component
 public class TokenCipher {
@@ -23,17 +29,40 @@ public class TokenCipher {
     private static final int NONCE_BYTES = 12;
     private static final int TAG_BITS = 128;
 
+    private static final Logger log = LoggerFactory.getLogger(TokenCipher.class);
+
+    /** Which key a stored value decrypts with. */
+    public enum KeyMatch { CURRENT, PREVIOUS, NONE }
+
     private final SecretKeySpec key;
+    private final SecretKeySpec previous;
     private final SecureRandom random = new SecureRandom();
 
     @Autowired
     public TokenCipher(Tools0Properties props) {
-        this(props.encryptionKey());
+        this(props.encryptionKey(), props.encryptionKeyPrevious());
     }
 
     /** @param base64Key base64 of 32 bytes; anything else leaves the cipher unavailable. */
     public TokenCipher(String base64Key) {
+        this(base64Key, null);
+    }
+
+    /**
+     * @param base64Key         the current key: base64 of 32 bytes; anything else leaves the cipher unavailable
+     * @param previousBase64Key the key being retired (may be null); only ever used to decrypt
+     */
+    public TokenCipher(String base64Key, String previousBase64Key) {
         this.key = parse(base64Key);
+        this.previous = parse(previousBase64Key);
+        if (previous == null && previousBase64Key != null && !previousBase64Key.isBlank()) {
+            log.warn("TOOLS0_ENCRYPTION_KEY_PREVIOUS is set but is not 32 base64-encoded bytes; it is ignored");
+        }
+    }
+
+    /** True when a valid previous key (TOOLS0_ENCRYPTION_KEY_PREVIOUS) is configured. */
+    public boolean hasPreviousKey() {
+        return previous != null;
     }
 
     /** False when TOOLS0_ENCRYPTION_KEY is missing or is not base64 of exactly 32 bytes. */
@@ -58,21 +87,51 @@ public class TokenCipher {
         }
     }
 
-    /** Throws {@link IllegalArgumentException} when the value was not produced with this key or was altered. */
+    /**
+     * Decrypts with the current key, or else with the previous key when one is configured. Throws
+     * {@link IllegalArgumentException} when the value was produced with neither key or was altered.
+     */
     public String decrypt(String encoded) {
         requireKey();
+        String plain = tryDecrypt(key, encoded);
+        if (plain == null && previous != null) {
+            plain = tryDecrypt(previous, encoded);
+        }
+        if (plain == null) {
+            // No cause attached: nothing about the key or the value belongs in a log.
+            throw new IllegalArgumentException("Stored value cannot be decrypted");
+        }
+        return plain;
+    }
+
+    /** Which configured key decrypts this value; {@link KeyMatch#NONE} when neither does. Never throws for bad input. */
+    public KeyMatch keyFor(String encoded) {
+        requireKey();
+        if (tryDecrypt(key, encoded) != null) {
+            return KeyMatch.CURRENT;
+        }
+        if (previous != null && tryDecrypt(previous, encoded) != null) {
+            return KeyMatch.PREVIOUS;
+        }
+        return KeyMatch.NONE;
+    }
+
+    /** The plaintext, or null when this key cannot decrypt the value (wrong key, altered, not base64, too short). */
+    private static String tryDecrypt(SecretKeySpec with, String encoded) {
+        if (encoded == null) {
+            return null;
+        }
         try {
             byte[] in = Base64.getDecoder().decode(encoded);
             if (in.length <= NONCE_BYTES) {
-                throw new IllegalArgumentException("Stored value cannot be decrypted");
+                return null;
             }
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, in, 0, NONCE_BYTES));
+            cipher.init(Cipher.DECRYPT_MODE, with, new GCMParameterSpec(TAG_BITS, in, 0, NONCE_BYTES));
             byte[] plain = cipher.doFinal(in, NONCE_BYTES, in.length - NONCE_BYTES);
             return new String(plain, StandardCharsets.UTF_8);
         } catch (GeneralSecurityException | IllegalArgumentException e) {
-            // No cause attached: nothing about the key or the value belongs in a log.
-            throw new IllegalArgumentException("Stored value cannot be decrypted");
+            return null;
         }
     }
 

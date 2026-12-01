@@ -16,7 +16,23 @@ public record Tools0Properties(
         /** Base64 of 32 random bytes; encrypts stored Google grants. */
         String encryptionKey,
         /** Where a browser reaches this app, e.g. http://localhost:8080. */
-        String publicUrl) {
+        String publicUrl,
+        /**
+         * Optional, same format as encryptionKey: the key being rotated out. Stored values still encrypted with it
+         * are decrypted with it and re-encrypted with encryptionKey at startup (see com.tools0.crypto.KeyRotation).
+         */
+        String encryptionKeyPrevious) {
+
+    /** The settings as bound from the environment. */
+    @ConstructorBinding
+    public Tools0Properties {
+    }
+
+    /** Without a previous encryption key (no rotation in progress). */
+    public Tools0Properties(Tenant tenant, Anthropic anthropic, Budget budget, Slack slack, Drive drive, Google google,
+            String encryptionKey, String publicUrl) {
+        this(tenant, anthropic, budget, slack, drive, google, encryptionKey, publicUrl, null);
+    }
 
     public record Tenant(String slug, String name) {}
 
