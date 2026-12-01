@@ -33,7 +33,7 @@ class AgentCorrectionsTest {
         Tools0Properties properties = new Tools0Properties(null,
                 new Tools0Properties.Anthropic("test-key", "claude-sonnet-5-5", new BigDecimal("2.00"),
                         new BigDecimal("10.00"), 12),
-                null, null, null, null, null, null, null);
+                null, null, null, null, null, null);
         CorrectionSource source = (tenantId, question, limit) -> {
             askedQuestions.add(question);
             askedLimits.add((long) limit);

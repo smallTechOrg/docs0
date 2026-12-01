@@ -63,7 +63,7 @@ class SlackHttpHoldOpenAuditTest {
                 new Tools0Properties.Anthropic("", "test-model", new BigDecimal("2"), new BigDecimal("10"), 12),
                 new Tools0Properties.Budget(new BigDecimal("100")),
                 new Tools0Properties.Slack("xoxb-pilot", "", "", "", SECRET, "http", 30),
-                new Tools0Properties.Drive(15, false), null, "", "https://tools0.example", "");
+                new Tools0Properties.Drive(15, false), null, "", "https://tools0.example");
         TenantService tenants = new TenantService(jdbc);
         CorrectionFlow corrections = new CorrectionFlow(new CorrectionDetector(new SlackFakes.FakeLlm(), props),
                 new ConversationRepository(jdbc), new InteractionRepository(jdbc), new FeedbackRepository(jdbc),

@@ -53,7 +53,7 @@ class SlackWorkspacesTest {
     @Test
     void theGatewayIgnoresEventsFromAWorkspaceNobodyRegistered() {
         Tools0Properties props = new Tools0Properties(null, null, null, new Tools0Properties.Slack("", ""), null, null,
-                null, null, null);
+                null, null);
         SlackGateway gateway = new SlackGateway(props, workspaces, null, null, null, null);
 
         assertThat(gateway.tenantOf(a.teamId())).hasValue(a.tenantId());
@@ -130,11 +130,9 @@ class SlackWorkspacesTest {
 
         tenants.suspend(created.id());
         tenants.setMonthlyBudget(created.id(), new BigDecimal("12.50"));
-        tenants.setAdminEmails(created.id(), "ceo@globex.example.com, cto@globex.example.com");
         Tenant changed = tenants.findById(created.id()).orElseThrow();
         assertThat(changed.active()).isFalse();
         assertThat(changed.monthlyBudgetUsd()).isEqualByComparingTo("12.50");
-        assertThat(changed.adminEmails()).contains("ceo@globex.example.com");
         assertThat(tenants.active()).extracting(Tenant::slug).containsExactly("smalltech", "acme");
         assertThat(tenants.isActive(created.id())).isFalse();
         assertThat(tenants.isActive(999_999)).isFalse();

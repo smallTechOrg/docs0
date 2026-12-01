@@ -28,6 +28,18 @@ import org.springframework.test.web.servlet.MockMvc;
 @TestPropertySource(properties = "tools0.encryption-key=dG9vbHMwLXRlc3Qta2V5LTMyLWJ5dGVzLWxvbmchISE=")
 class ToolActionsMcpTest extends IntegrationTest {
 
+    /** Every MCP tool call needs a Zer0 identity: these calls come from a smalltech admin, minted by the fake Zer0. */
+    static final com.tools0.zer0.FakeZer0 ZER0 = com.tools0.zer0.FakeZer0.shared();
+
+    @org.springframework.test.context.DynamicPropertySource
+    static void zer0(org.springframework.test.context.DynamicPropertyRegistry registry) {
+        registry.add("tools0.zer0.issuer", () -> ZER0.issuer);
+    }
+
+    static String identity() {
+        return ZER0.mint(ZER0.identityClaims("smalltech", "admin"));
+    }
+
     @Autowired
     MockMvc mvc;
 
@@ -59,6 +71,7 @@ class ToolActionsMcpTest extends IntegrationTest {
 
     private JsonObject rpc(String method, String params) throws Exception {
         String body = mvc.perform(post("/mcp").header("Authorization", "Bearer " + token)
+                        .header("X-Zer0-Identity", identity())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + params + "}"))
                 .andReturn().getResponse().getContentAsString();

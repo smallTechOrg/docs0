@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.tools0.IntegrationTest;
 import com.tools0.config.Tools0Properties;
+import com.tools0.web.admin.TestAdmin;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -13,7 +14,7 @@ import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-/** With the three multi-tenant settings blank (the smallTech pilot), nothing about tools0 changes. */
+/** With the three multi-tenant settings blank (a single company), there is no landing page and no Add to Slack. */
 @AutoConfigureMockMvc
 class PilotModeTest extends IntegrationTest {
 
@@ -31,7 +32,7 @@ class PilotModeTest extends IntegrationTest {
     }
 
     @Test
-    void theRootIsStillTheStatusPageAndHealthStillReportsTheComponents() throws Exception {
+    void theRootIsTheStatusPageAndHealthReportsTheComponents() throws Exception {
         String home = mvc.perform(get("/")).andReturn().getResponse().getContentAsString();
         String health = mvc.perform(get("/health")).andReturn().getResponse().getContentAsString();
 
@@ -41,22 +42,20 @@ class PilotModeTest extends IntegrationTest {
     }
 
     @Test
-    void adminPagesAreStillServedToThisMachineWithoutAnyNavigationChange() throws Exception {
+    void adminPagesShowSignOutButNoStartLinkAndNeedASession() throws Exception {
         for (String page : new String[] {"/admin/sources", "/admin/channels", "/admin/costs"}) {
             String html = mvc.perform(get(page)).andReturn().getResponse().getContentAsString();
-            assertThat(html).as(page).doesNotContain("href=\"/admin/start\"").doesNotContain("/admin/logout");
+            assertThat(html).as(page).doesNotContain("href=\"/admin/start\"").contains("/admin/logout");
         }
         assertThat(mvc.perform(get("/admin/sources")).andReturn().getResponse().getStatus()).isEqualTo(200);
-        assertThat(mvc.perform(get("/admin/sources").with(r -> {
-            r.setRemoteAddr("203.0.113.9");
-            return r;
-        })).andReturn().getResponse().getStatus()).isEqualTo(403);
+        assertThat(mvc.perform(get("/admin/sources").header(TestAdmin.ANONYMOUS, "1")).andReturn().getResponse()
+                .getStatus()).isEqualTo(401);
     }
 
     @Test
     void anonymousHitsOnTheInstallAndSignInPagesCreateNoSessionOutsideMultiTenantMode() throws Exception {
         for (String page : new String[] {"/slack/install", "/admin/login", "/slack/oauth/callback", "/admin/login/callback"}) {
-            MvcResult result = mvc.perform(get(page)).andReturn();
+            MvcResult result = mvc.perform(get(page).header(TestAdmin.ANONYMOUS, "1")).andReturn();
             assertThat(result.getRequest().getSession(false)).as(page).isNull();
         }
     }
@@ -77,7 +76,7 @@ class PilotModeTest extends IntegrationTest {
     }
 
     @Test
-    void addToSlackAndSignInWithSlackSayTheyAreNotEnabled() throws Exception {
+    void addToSlackIsNotEnabledAndWithoutZer0NobodyCanSignIn() throws Exception {
         MvcResult install = mvc.perform(get("/slack/install")).andReturn();
         assertThat(install.getResponse().getStatus()).isEqualTo(404);
         assertThat(install.getResponse().getContentAsString()).contains("Add to Slack is not enabled");
@@ -86,19 +85,18 @@ class PilotModeTest extends IntegrationTest {
         MvcResult login = mvc.perform(get("/admin/login")).andReturn();
         assertThat(login.getResponse().getStatus()).isEqualTo(404);
         assertThat(login.getResponse().getContentAsString()).contains("not enabled");
-        // The guard still protects the login paths in pilot mode.
-        assertThat(mvc.perform(get("/admin/login").with(r -> {
-            r.setRemoteAddr("203.0.113.9");
-            return r;
-        })).andReturn().getResponse().getStatus()).isEqualTo(403);
+        // The Slack admin sign-in is gone: its callback is just another guarded admin path.
+        assertThat(mvc.perform(get("/admin/login/callback").header(TestAdmin.ANONYMOUS, "1")).andReturn()
+                .getResponse().getStatus()).isEqualTo(401);
     }
 
     @Test
-    void thePilotSessionCookieIsLeftAlone() throws Exception {
+    void theAdminSessionCookieIsHttpOnlyAndLaxButNotSecureOverHttp() throws Exception {
         MockServletContext context = new MockServletContext();
         new MultiTenantConfig(props).adminSessionCookie().onStartup(context);
 
-        assertThat(context.getSessionCookieConfig().getAttribute("SameSite")).isNull();
+        assertThat(context.getSessionCookieConfig().getAttribute("SameSite")).isEqualTo("Lax");
+        assertThat(context.getSessionCookieConfig().isHttpOnly()).isTrue();
         assertThat(context.getSessionCookieConfig().isSecure()).isFalse();
     }
 }

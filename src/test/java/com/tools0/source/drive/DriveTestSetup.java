@@ -18,7 +18,7 @@ public final class DriveTestSetup {
     /** Only the settings Drive code reads. */
     public static Tools0Properties props(String clientId, String clientSecret, String encryptionKey) {
         return new Tools0Properties(null, null, null, null, new Tools0Properties.Drive(15, false),
-                new Tools0Properties.Google(clientId, clientSecret), encryptionKey, "http://localhost:8080", "");
+                new Tools0Properties.Google(clientId, clientSecret), encryptionKey, "http://localhost:8080");
     }
 
     public static Tools0Properties props() {

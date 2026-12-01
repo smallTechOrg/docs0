@@ -13,7 +13,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
- * Two companies with real Slack sign-in sessions. An admin of one company, signed in and holding a valid session,
+ * Two companies with Zer0 admin sessions. An admin of one company, signed in and holding a valid session,
  * cannot read or change the other company's data through any admin page or form, whatever ids or parameters they send.
  */
 class CrossTenantAdminTest extends MultiTenantTest {
@@ -29,11 +29,9 @@ class CrossTenantAdminTest extends MultiTenantTest {
         two = TwoTenants.seed(jdbc, tenant.id());
         a = two.a;
         b = two.b;
-        tenants.setAdminEmails(a.tenantId(), "admin@alpha.example");
-        tenants.setAdminEmails(b.tenantId(), "admin@beta.example");
         slack.workspaceFor(b.tenantId(), new com.tools0.source.slack.FakeSlack());
-        sessionA = signInAs("admin@alpha.example", a.teamId(), "UAA");
-        sessionB = signInAs("admin@beta.example", b.teamId(), "UBB");
+        sessionA = signInAs(a.tenantId());
+        sessionB = signInAs(b.tenantId());
     }
 
     private String page(String url, MockHttpSession session) throws Exception {
@@ -56,7 +54,6 @@ class CrossTenantAdminTest extends MultiTenantTest {
         assertThat(page("/admin/corrections", sessionB)).contains("Refund pending fact BETA");
         assertThat(page("/admin/costs", sessionA)).contains("11.00").doesNotContain("4.50");
         assertThat(page("/admin/costs", sessionB)).contains("4.50").doesNotContain("11.00");
-        assertThat(page("/admin/start", sessionA)).contains("admin@alpha.example").doesNotContain("admin@beta.example");
     }
 
     @Test
@@ -75,7 +72,7 @@ class CrossTenantAdminTest extends MultiTenantTest {
                 assertThat(result.getResponse().getStatus()).isEqualTo(302);
             }
         }
-        // Stale document pings, source actions, channel settings, admin list: all A's principal only.
+        // Stale document pings, source actions, channel settings: all A's principal only.
         mvc.perform(form("/admin/insights/stale/" + b.document() + "/ping", sessionA)).andReturn();
         mvc.perform(form("/admin/sources/disconnect", sessionA).param("tenantId", tenantOfB)).andReturn();
         for (String tool : List.of("linear", "trello", "grain", "figma")) {
@@ -89,18 +86,11 @@ class CrossTenantAdminTest extends MultiTenantTest {
                 .andReturn();
         mvc.perform(form("/admin/channels", sessionA).param("proactive", "C1", "C2").param("tenantId", tenantOfB))
                 .andReturn();
-        mvc.perform(form("/admin/start/admins/add", sessionA).param("email", "evil@alpha.example")
-                .param("tenantId", tenantOfB)).andReturn();
-        mvc.perform(form("/admin/start/admins/remove", sessionA).param("email", "admin@beta.example")
-                .param("tenantId", tenantOfB)).andReturn();
 
-        // B's data is exactly as it was; B's admin list too; and the new email landed on A.
+        // B's data is exactly as it was.
         assertThat(TwoTenants.counts(jdbc, b.tenantId())).isEqualTo(before);
         assertThat(statusOf(b.pendingCorrection())).isEqualTo("PENDING");
         assertThat(statusOf(b.approvedCorrection())).isEqualTo("APPROVED");
-        assertThat(tenants.findById(b.tenantId()).orElseThrow().adminEmails()).isEqualTo("admin@beta.example");
-        assertThat(tenants.findById(a.tenantId()).orElseThrow().adminEmails())
-                .isEqualTo("admin@alpha.example,evil@alpha.example");
         assertThat(jdbc.sql("SELECT count(*) FROM channel_setting WHERE tenant_id = :t AND proactive")
                 .param("t", b.tenantId()).query(Long.class).single()).isEqualTo(1);
         assertThat(jdbc.sql("SELECT count(*) FROM source_credential WHERE tenant_id = :t").param("t", b.tenantId())
@@ -121,12 +111,7 @@ class CrossTenantAdminTest extends MultiTenantTest {
                 .session(sessionA).accept(HTML).header("X-Test-Tenant", b.tenantId())).andReturn().getResponse()
                 .getContentAsString();
 
-        assertThat(html).contains("admin@alpha.example").doesNotContain("admin@beta.example").doesNotContain("Acme");
-        // And an admin of B who is only a member of A's Slack workspace has no standing in B.
-        signIn.signsInAs("admin@beta.example", a.teamId(), "UCROSS", "Cross");
-        MockHttpSession cross = new MockHttpSession();
-        var result = finishLogin(cross, startLogin(cross));
-        assertThat(result.getResponse().getStatus()).isEqualTo(403);
+        assertThat(html).contains("smallTech").doesNotContain("Acme");
     }
 
     @Test

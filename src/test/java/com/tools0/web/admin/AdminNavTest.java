@@ -55,13 +55,15 @@ class AdminNavTest extends IntegrationTest {
     }
 
     @Test
-    void theNewPagesAreForThisMachineOnlyWithoutAPassword() throws Exception {
+    void withoutAZer0SessionTheNewPagesAreClosedEvenToThisMachine() throws Exception {
         for (String page : new String[] {"/admin/corrections", "/admin/costs", "/admin/channels", "/admin/insights"}) {
-            mvc.perform(from("203.0.113.9", get(page))).andExpect(status().isForbidden());
-            mvc.perform(get(page).header("X-Forwarded-For", "203.0.113.9")).andExpect(status().isForbidden());
+            mvc.perform(from("127.0.0.1", get(page)).header(TestAdmin.ANONYMOUS, "1")).andExpect(status().isUnauthorized());
+            mvc.perform(from("203.0.113.9", get(page)).header(TestAdmin.ANONYMOUS, "1"))
+                    .andExpect(status().isUnauthorized());
         }
         for (String action : new String[] {"approve", "reject", "unapprove"}) {
-            mvc.perform(from("203.0.113.9", post("/admin/corrections/1/" + action))).andExpect(status().isForbidden());
+            mvc.perform(from("127.0.0.1", post("/admin/corrections/1/" + action)).header(TestAdmin.ANONYMOUS, "1"))
+                    .andExpect(status().isUnauthorized());
         }
     }
 }

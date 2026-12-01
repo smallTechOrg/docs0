@@ -59,7 +59,4 @@ tools0:
     client-secret: ""
     tenant: ""
     tenant-map: ""
-    require-identity: false
-    legacy-login: ""
   public-url: http://localhost:8080
-  admin-password: ""

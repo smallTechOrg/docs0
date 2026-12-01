@@ -16,18 +16,15 @@ public class StatusController {
     private final StatusService status;
     private final LocalTenantResolver local;
     private final Tools0Properties props;
-    private final com.tools0.zer0.Zer0Properties zer0;
 
     /**
      * The public status page and /health report the configured local tenant only, never any other tenant. In
      * multi-tenant mode there is no single tenant to show: / is the landing page and /health says only UP.
      */
-    public StatusController(StatusService status, LocalTenantResolver local, Tools0Properties props,
-            com.tools0.zer0.Zer0Properties zer0) {
+    public StatusController(StatusService status, LocalTenantResolver local, Tools0Properties props) {
         this.status = status;
         this.local = local;
         this.props = props;
-        this.zer0 = zer0;
     }
 
     @GetMapping("/")
@@ -40,13 +37,13 @@ public class StatusController {
     }
 
     /**
-     * UP whenever the app and database respond; integrations report their own state underneath. With
-     * TOOLS0_ADMIN_PASSWORD set (hosted) the endpoint is open to the world, so it says only UP.
+     * UP whenever the app and database respond; integrations report their own state underneath. Hosted, the
+     * endpoint is open to the world, so it says only UP.
      */
     @GetMapping("/health")
     @ResponseBody
     public Map<String, Object> health() {
-        if (props.multiTenant() || props.adminPasswordSet() || zer0.webSignIn()) {
+        if (props.hosted()) {
             return Map.of("status", "UP");
         }
         var snap = status.snapshot(local.tenant().id());

@@ -3,7 +3,6 @@ package com.tools0.web.admin;
 import com.tools0.budget.BudgetService;
 import com.tools0.slack.SlackMessengers;
 import com.tools0.slack.SlackWorkspaces;
-import com.tools0.tenant.AdminEmails;
 import com.tools0.tenant.Tenant;
 import com.tools0.tenant.TenantService;
 import com.tools0.web.StatusContributor;
@@ -13,20 +12,15 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-import org.springframework.web.servlet.view.RedirectView;
 
 /**
- * The Start page: a company's onboarding checklist and its admin list. Everything shown or changed belongs to the
- * signed-in admin's own tenant.
+ * The Start page: a company's onboarding checklist. Everything shown belongs to the signed-in admin's own tenant.
+ * Who is an admin is decided in Zer0, not here.
  */
 @Controller
 public class StartController {
@@ -85,47 +79,11 @@ public class StartController {
         }
         model.addAttribute("sources", sources);
 
-        List<String> admins = AdminEmails.parse(tenant.adminEmails());
-        model.addAttribute("admins", admins);
-        model.addAttribute("canAddAdmin", admins.size() < AdminEmails.MAX);
-        model.addAttribute("maxAdmins", AdminEmails.MAX);
-
         BigDecimal spent = budget.spentThisMonth(tenantId);
         BigDecimal cap = budget.monthlyCap(tenantId);
         model.addAttribute("spent", spent);
         model.addAttribute("cap", cap);
         return "start";
-    }
-
-    @PostMapping(PAGE + "/admins/add")
-    public RedirectView addAdmin(AdminPrincipal admin, @RequestParam("email") String email, RedirectAttributes flash) {
-        String clean = email.strip().toLowerCase(Locale.ROOT);
-        Tenant tenant = tenants.findById(admin.tenantId()).orElseThrow(() -> new IllegalStateException("Unknown tenant"));
-        List<String> admins = AdminEmails.parse(tenant.adminEmails());
-        if (!AdminEmails.valid(clean)) {
-            flash.addFlashAttribute("error", "That does not look like an email address.");
-        } else if (admins.contains(clean)) {
-            flash.addFlashAttribute("notice", "That person is already an admin.");
-        } else if (admins.size() >= AdminEmails.MAX) {
-            flash.addFlashAttribute("error", "A company can have at most " + AdminEmails.MAX + " admin emails.");
-        } else {
-            admins.add(clean);
-            tenants.setAdminEmails(admin.tenantId(), AdminEmails.join(admins));
-            flash.addFlashAttribute("notice", "Admin added.");
-        }
-        return back();
-    }
-
-    @PostMapping(PAGE + "/admins/remove")
-    public RedirectView removeAdmin(AdminPrincipal admin, @RequestParam("email") String email,
-            RedirectAttributes flash) {
-        Tenant tenant = tenants.findById(admin.tenantId()).orElseThrow(() -> new IllegalStateException("Unknown tenant"));
-        List<String> admins = AdminEmails.parse(tenant.adminEmails());
-        if (admins.remove(email.strip().toLowerCase(Locale.ROOT))) {
-            tenants.setAdminEmails(admin.tenantId(), AdminEmails.join(admins));
-            flash.addFlashAttribute("notice", "Admin removed.");
-        }
-        return back();
     }
 
     /** The page a suspended company's admins are sent to. */
@@ -145,12 +103,5 @@ public class StartController {
         } catch (RuntimeException e) {
             return "tools0";
         }
-    }
-
-    private static RedirectView back() {
-        RedirectView view = new RedirectView(PAGE + "#admins", true);
-        view.setExpandUriTemplateVariables(false);
-        view.setExposeModelAttributes(false);
-        return view;
     }
 }

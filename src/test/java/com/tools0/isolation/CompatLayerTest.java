@@ -2,24 +2,14 @@ package com.tools0.isolation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.tools0.TestDatabase;
-import com.tools0.config.Tools0Properties;
 import com.tools0.tenant.TenantService;
-import com.tools0.tenant.local.LocalAdminAuthenticator;
-import com.tools0.tenant.local.LocalTenantResolver;
-import com.tools0.web.admin.AdminPrincipal;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Base64;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
-import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.mock.web.MockHttpServletResponse;
 
 /**
  * The only place the single configured tenant may be assumed is the compatibility layer
@@ -95,60 +85,12 @@ class CompatLayerTest {
         }
     }
 
-    // ---- the single-tenant sign-in ---------------------------------------------------------------------
-
-    private static Tools0Properties props(String password) {
-        return new Tools0Properties(new Tools0Properties.Tenant("smalltech", "smallTech"), null, null,
-                new Tools0Properties.Slack("", ""), null, null, "", "http://localhost:8080", password);
-    }
-
-    private static LocalAdminAuthenticator authenticator(String password) {
-        TestDatabase.resetWithTenant();
-        Tools0Properties props = props(password);
-        return new LocalAdminAuthenticator(props,
-                new LocalTenantResolver(new TenantService(TestDatabase.jdbc()), props));
-    }
-
-    private static MockHttpServletRequest from(String address, String basic) {
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/admin/sources");
-        request.setRemoteAddr(address);
-        if (basic != null) {
-            request.addHeader("Authorization", "Basic "
-                    + Base64.getEncoder().encodeToString(basic.getBytes(StandardCharsets.UTF_8)));
+    @Test
+    void thereIsNoSignInButZer0() {
+        for (String gone : List.of("com/tools0/tenant/local/LocalAdminAuthenticator.java",
+                "com/tools0/web/admin/SlackAdminAuthenticator.java", "com/tools0/web/admin/AdminAuthenticator.java",
+                "com/tools0/web/slack/AdminLoginController.java", "com/tools0/slack/HttpSlackSignIn.java")) {
+            assertThat(MAIN.resolve(gone)).as(gone).doesNotExist();
         }
-        return request;
-    }
-
-    @Test
-    void thePasswordSignsInAsAdministratorOfTheConfiguredTenant() throws IOException {
-        LocalAdminAuthenticator authenticator = authenticator("s3cret");
-        long configured = TestDatabase.jdbc().sql("SELECT id FROM tenant WHERE slug = 'smalltech'")
-                .query(Long.class).single();
-
-        Optional<AdminPrincipal> ok = authenticator.authenticate(from("203.0.113.5", "admin:s3cret"));
-        assertThat(ok).get().extracting(AdminPrincipal::tenantId).isEqualTo(configured);
-        assertThat(authenticator.authenticate(from("203.0.113.5", "admin:wrong"))).isEmpty();
-        assertThat(authenticator.authenticate(from("203.0.113.5", "root:s3cret"))).isEmpty();
-        assertThat(authenticator.authenticate(from("127.0.0.1", null))).isEmpty();
-
-        MockHttpServletResponse denied = new MockHttpServletResponse();
-        authenticator.deny(from("203.0.113.5", null), denied);
-        assertThat(denied.getStatus()).isEqualTo(401);
-        assertThat(denied.getHeader("WWW-Authenticate")).contains("Basic");
-    }
-
-    @Test
-    void withoutAPasswordOnlyTheLocalMachineSignsInAsTheConfiguredTenant() throws IOException {
-        LocalAdminAuthenticator authenticator = authenticator("");
-
-        assertThat(authenticator.authenticate(from("127.0.0.1", null))).isPresent();
-        assertThat(authenticator.authenticate(from("203.0.113.5", null))).isEmpty();
-        MockHttpServletRequest proxied = from("127.0.0.1", null);
-        proxied.addHeader("X-Forwarded-For", "203.0.113.5");
-        assertThat(authenticator.authenticate(proxied)).isEmpty();
-
-        MockHttpServletResponse denied = new MockHttpServletResponse();
-        authenticator.deny(from("203.0.113.5", null), denied);
-        assertThat(denied.getStatus()).isEqualTo(403);
     }
 }

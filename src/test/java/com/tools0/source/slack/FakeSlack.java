@@ -77,8 +77,6 @@ public final class FakeSlack implements SlackMessenger, com.tools0.slack.SlackMe
         sent.clear();
         scopes = Set.of();
         workspaces.clear();
-        workspaceAdmins.clear();
-        adminCheckFails = false;
     }
 
     // ---- building the workspace ----
@@ -263,19 +261,5 @@ public final class FakeSlack implements SlackMessenger, com.tools0.slack.SlackMe
             throw new UnsupportedOperationException();
         }
         return user.displayName();
-    }
-
-    /** Users Slack reports as workspace admins or owners. */
-    public final Set<String> workspaceAdmins = ConcurrentHashMap.newKeySet();
-
-    /** When set, asking whether someone is a workspace admin fails, as if Slack could not be reached. */
-    public volatile boolean adminCheckFails;
-
-    @Override
-    public boolean isWorkspaceAdmin(String userId) {
-        if (adminCheckFails) {
-            throw new SlackCallException("users.info", "network_error", null);
-        }
-        return workspaceAdmins.contains(userId);
     }
 }

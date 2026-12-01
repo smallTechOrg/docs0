@@ -6,13 +6,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.tools0.tenant.Tenant;
 import java.math.BigDecimal;
-import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MvcResult;
 
-/** The public landing page, the redacted health check, the Start checklist and admin email management. */
+/** The public landing page, the redacted health check and the Start checklist. */
 class OnboardingTest extends MultiTenantTest {
 
     Tenant acme;
@@ -24,7 +23,7 @@ class OnboardingTest extends MultiTenantTest {
         slack.user("UBOTACME", "tools0 helper", null);
         install();
         acme = tenants.findBySlackTeamId("T_ACME").orElseThrow();
-        session = signInAs("ina@acme.example", "T_ACME", "UINSTALLER");
+        session = signInAs(acme.id());
     }
 
     private String html(String url) throws Exception {
@@ -68,7 +67,7 @@ class OnboardingTest extends MultiTenantTest {
                 .contains("Slack history").contains("Gmail").contains("Not set up");
         assertThat(html).contains("/invite @tools0").contains("Try it").contains("Admins");
         assertThat(html).containsPattern("spent \\$<span>0\\.00</span><span> of the \\$<span>25\\.00</span> monthly cap");
-        assertThat(html).contains("ina@acme.example");
+        assertThat(html).contains("decided in Zer0").doesNotContain("Add admin").doesNotContain("admins/add");
     }
 
     @Test
@@ -91,75 +90,20 @@ class OnboardingTest extends MultiTenantTest {
         assertThat(html).contains("Slack is not connected").contains("href=\"/slack/install\"");
     }
 
-    // ---- admin emails ----
+    // ---- admins are managed in Zer0 ----
 
     @Test
-    void anAdminCanAddAndRemoveAdminEmailsWithTheCsrfToken() throws Exception {
-        assertThat(mvc.perform(form("/admin/start/admins/add", session).param("email", " New.Person@Acme.example "))
-                .andReturn().getResponse().getRedirectedUrl()).isEqualTo("/admin/start#admins");
-
-        assertThat(tenants.findById(acme.id()).orElseThrow().adminEmails())
-                .isEqualTo("ina@acme.example,new.person@acme.example");
-        assertThat(html("/admin/start")).contains("new.person@acme.example");
-
-        mvc.perform(form("/admin/start/admins/remove", session).param("email", "NEW.person@acme.example"))
-                .andReturn();
-        assertThat(tenants.findById(acme.id()).orElseThrow().adminEmails()).isEqualTo("ina@acme.example");
-    }
-
-    @Test
-    void changingAdminsWithoutTheCsrfTokenOrASessionIsRefused() throws Exception {
-        assertThat(mvc.perform(post("/admin/start/admins/add").session(session).param("email", "x@acme.example"))
-                .andReturn().getResponse().getStatus()).isEqualTo(403);
+    void theOldAdminEmailFormsAreGone() throws Exception {
+        assertThat(mvc.perform(form("/admin/start/admins/add", session).param("email", "x@acme.example")).andReturn()
+                .getResponse().getStatus()).isEqualTo(404);
         assertThat(mvc.perform(post("/admin/start/admins/add").param("email", "x@acme.example").accept(HTML))
                 .andReturn().getResponse().getStatus()).isEqualTo(401);
-        assertThat(mvc.perform(post("/admin/start/admins/remove").session(session).param("email", "ina@acme.example"))
-                .andReturn().getResponse().getStatus()).isEqualTo(403);
-        assertThat(tenants.findById(acme.id()).orElseThrow().adminEmails()).isEqualTo("ina@acme.example");
     }
 
     @Test
-    void invalidEmailsAreRejectedWithAMessage() throws Exception {
-        for (String bad : new String[] {"", "   ", "not-an-email", "a@b", "<script>alert(1)</script>@x.example",
-                "a b@acme.example", "x@acme.example, y@acme.example", "a\"@x.example", "a@@x.example",
-                "a".repeat(250) + "@x.example"}) {
-            MvcResult result = mvc.perform(form("/admin/start/admins/add", session).param("email", bad)).andReturn();
-            assertThat(result.getFlashMap().get("error")).as("[" + bad + "]").isNotNull();
-        }
-        assertThat(tenants.findById(acme.id()).orElseThrow().adminEmails()).isEqualTo("ina@acme.example");
-    }
-
-    @Test
-    void aCompanyCanHaveAtMostTwentyAdminEmails() throws Exception {
-        for (int i = 2; i <= 20; i++) {
-            mvc.perform(form("/admin/start/admins/add", session).param("email", "p" + i + "@acme.example")).andReturn();
-        }
-        assertThat(com.tools0.tenant.AdminEmails.parse(tenants.findById(acme.id()).orElseThrow().adminEmails()))
-                .hasSize(20);
-
-        MvcResult result = mvc.perform(form("/admin/start/admins/add", session).param("email", "one-more@acme.example"))
-                .andReturn();
-
-        assertThat((String) result.getFlashMap().get("error")).contains("at most 20");
-        assertThat(com.tools0.tenant.AdminEmails.parse(tenants.findById(acme.id()).orElseThrow().adminEmails()))
-                .hasSize(20).doesNotContain("one-more@acme.example");
-        assertThat(html("/admin/start")).contains("The list is full");
-    }
-
-    @Test
-    void anAddingTheSamePersonTwiceKeepsOneEntry() throws Exception {
-        mvc.perform(form("/admin/start/admins/add", session).param("email", "INA@acme.example")).andReturn();
-
-        assertThat(tenants.findById(acme.id()).orElseThrow().adminEmails()).isEqualTo("ina@acme.example");
-    }
-
-    @Test
-    void storedEmailsAreEscapedWhenShown() throws Exception {
-        tenants.setAdminEmails(acme.id(), "ina@acme.example,\"><script>alert(1)</script>@x.example");
-
-        String html = html("/admin/start");
-
-        assertThat(html).doesNotContain("<script>alert(1)</script>").contains("&lt;script&gt;alert(1)");
+    void installingNoLongerMakesTheInstallerAnAdmin() {
+        assertThat(jdbc.sql("SELECT count(*) FROM tenant WHERE id = :t AND admin_emails IS NOT NULL")
+                .param("t", acme.id()).query(Long.class).single()).isZero();
     }
 
     @Test
@@ -168,13 +112,5 @@ class OnboardingTest extends MultiTenantTest {
                 .param("t", acme.id()).update();
 
         assertThat(html("/admin/start")).doesNotContain("<img src=x").contains("&lt;img src=x");
-    }
-
-    @Test
-    void manyAdminsInTheListStillRenderTheCapMessageForExactlyTwenty() throws Exception {
-        String twenty = String.join(",", IntStream.rangeClosed(1, 20).mapToObj(i -> "a" + i + "@acme.example").toList());
-        tenants.setAdminEmails(acme.id(), twenty);
-
-        assertThat(html("/admin/start")).contains("The list is full").doesNotContain("Add admin");
     }
 }

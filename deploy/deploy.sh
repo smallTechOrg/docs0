@@ -15,14 +15,15 @@
 # README "Deploying to Cloud Run"). Values are written to a private temporary file for `--env-vars-file` and are never
 # printed. This script never reads or prints a .env file; it only references variable NAMES.
 # Required (apply only): TOOLS0_ANTHROPIC_API_KEY TOOLS0_SLACK_BOT_TOKEN TOOLS0_ENCRYPTION_KEY
-#   TOOLS0_ADMIN_PASSWORD TOOLS0_DATABASE_PASSWORD TOOLS0_GOOGLE_OAUTH_CLIENT_ID TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET
+#   TOOLS0_DATABASE_PASSWORD TOOLS0_GOOGLE_OAUTH_CLIENT_ID TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET
+#   TOOLS0_ZER0_ISSUER TOOLS0_ZER0_CLIENT_ID TOOLS0_ZER0_CLIENT_SECRET (Zer0 is the only admin sign-in and every MCP
+#   tool call needs a Zer0 identity; the app refuses to start without them)
 # Optional (skipped when empty): TOOLS0_SLACK_SIGNING_SECRET (only if tools0 itself should take Slack events; Zer0
 #   does now) TOOLS0_CRON_TOKEN TOOLS0_TENANT_SLUG TOOLS0_TENANT_NAME TOOLS0_MONTHLY_BUDGET_USD
 #   TOOLS0_ANTHROPIC_MODEL TOOLS0_SLACK_HISTORY_DAYS TOOLS0_GRAIN_HISTORY_DAYS TOOLS0_GMAIL_HISTORY_DAYS
 #   TOOLS0_PROACTIVE_MAX_PER_HOUR TOOLS0_STALE_DAYS TOOLS0_AGENT_MAX_STEPS TOOLS0_NEW_TENANT_BUDGET_USD TOOLS0_TIMEZONE
 #   TOOLS0_ANTHROPIC_INPUT_PRICE TOOLS0_ANTHROPIC_OUTPUT_PRICE TOOLS0_DB_POOL_MAX
-#   Zer0 identity (spec/zer0-identity.md): TOOLS0_ZER0_CLIENT_SECRET (secret) TOOLS0_ZER0_ISSUER TOOLS0_ZER0_CLIENT_ID
-#   TOOLS0_ZER0_TENANT TOOLS0_ZER0_TENANT_MAP TOOLS0_REQUIRE_IDENTITY TOOLS0_LEGACY_LOGIN (variables)
+#   Zer0 identity (spec/zer0-identity.md): TOOLS0_ZER0_TENANT TOOLS0_ZER0_TENANT_MAP (variables)
 # Creates ONLY: Cloud Run service tools0, Cloud Run Jobs tools0-sync and tools0-digest, Cloud Scheduler jobs tools0-sync
 # and tools0-digest, role tools0_app on ai-agent-db, WIF provider tools0-github, the domain mapping. The database
 # `tools0` itself is created by the app at first boot (TOOLS0_AUTO_CREATE_DATABASE=true).
@@ -76,13 +77,13 @@ run() {  # print the command exactly as it will run; execute it only with --appl
 note() { echo "# $*"; }
 
 REQUIRED_ENV=(TOOLS0_ANTHROPIC_API_KEY TOOLS0_SLACK_BOT_TOKEN TOOLS0_ENCRYPTION_KEY
-  TOOLS0_ADMIN_PASSWORD TOOLS0_DATABASE_PASSWORD TOOLS0_GOOGLE_OAUTH_CLIENT_ID TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET)
+  TOOLS0_DATABASE_PASSWORD TOOLS0_GOOGLE_OAUTH_CLIENT_ID TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET
+  TOOLS0_ZER0_ISSUER TOOLS0_ZER0_CLIENT_ID TOOLS0_ZER0_CLIENT_SECRET)
 OPTIONAL_ENV=(TOOLS0_SLACK_SIGNING_SECRET TOOLS0_CRON_TOKEN TOOLS0_TENANT_SLUG TOOLS0_TENANT_NAME TOOLS0_MONTHLY_BUDGET_USD TOOLS0_ANTHROPIC_MODEL
   TOOLS0_SLACK_HISTORY_DAYS TOOLS0_GRAIN_HISTORY_DAYS TOOLS0_GMAIL_HISTORY_DAYS TOOLS0_PROACTIVE_MAX_PER_HOUR
   TOOLS0_STALE_DAYS TOOLS0_AGENT_MAX_STEPS TOOLS0_NEW_TENANT_BUDGET_USD TOOLS0_TIMEZONE TOOLS0_ANTHROPIC_INPUT_PRICE
   TOOLS0_ANTHROPIC_OUTPUT_PRICE TOOLS0_DB_POOL_MAX
-  TOOLS0_ZER0_ISSUER TOOLS0_ZER0_CLIENT_ID TOOLS0_ZER0_CLIENT_SECRET TOOLS0_ZER0_TENANT TOOLS0_ZER0_TENANT_MAP
-  TOOLS0_REQUIRE_IDENTITY TOOLS0_LEGACY_LOGIN)
+  TOOLS0_ZER0_TENANT TOOLS0_ZER0_TENANT_MAP)
 # Not secret, fixed by this script (same values for the service and both jobs).
 FIXED_ENV=("TOOLS0_DATABASE_URL=jdbc:postgresql://$DB_HOST:5432/$DB_NAME?sslmode=require"
   "TOOLS0_DATABASE_USER=$DB_USER" "TOOLS0_AUTO_CREATE_DATABASE=true" "TOOLS0_PUBLIC_URL=$PUBLIC_URL"
@@ -195,7 +196,7 @@ step_verify() {
   run "gcloud run services describe $SERVICE --project $PROJECT --region $REGION --format='value(status.url)'"
   run "curl -fsS -m 60 $SERVICE_URL/health"
   note "expect exactly {\"status\":\"UP\"}; the first call after idle can take ~10 s (cold start)"
-  note "the status page / and /admin ask for user admin + the TOOLS0_ADMIN_PASSWORD you set in the GitHub environment"
+  note "the status page / and /admin need Sign in with Google via Zer0 (tools0 role admin); register $PUBLIC_URL/auth/zer0/callback at Zer0"
   run "gcloud scheduler jobs list --location $REGION --project $PROJECT --format='table(name.basename(),schedule,state)'"
   note "Slack app: Request URLs $PUBLIC_URL/slack/events and $PUBLIC_URL/slack/interactions (see README)"
   note "register $PUBLIC_URL/admin/sources/google/callback as an authorised redirect URI on the Google OAuth client"

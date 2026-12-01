@@ -16,9 +16,7 @@ public record Tools0Properties(
         /** Base64 of 32 random bytes; encrypts stored Google grants. */
         String encryptionKey,
         /** Where a browser reaches this app, e.g. http://localhost:8080. */
-        String publicUrl,
-        /** Password for /admin pages (user "admin"). Empty: /admin is served to the local machine only. */
-        String adminPassword) {
+        String publicUrl) {
 
     public record Tenant(String slug, String name) {}
 
@@ -54,7 +52,7 @@ public record Tools0Properties(
     /**
      * @param botToken      pilot only: the Socket Mode app's bot token
      * @param appToken      pilot only: the Socket Mode app-level token
-     * @param clientId      distributed app: OAuth client id (Add to Slack and Sign in with Slack)
+     * @param clientId      distributed app: OAuth client id (Add to Slack)
      * @param clientSecret  distributed app: OAuth client secret
      * @param signingSecret verifies requests Slack sends to /slack/events and /slack/interactions (distributed app,
      *                      and the single-company pilot when {@code transport} is http)
@@ -132,7 +130,8 @@ public record Tools0Properties(
 
     /**
      * Multi-tenant mode: Slack client id, client secret and signing secret are all set. Companies then install tools0
-     * themselves and their admins sign in with Slack. Off, tools0 serves the one configured tenant as before.
+     * themselves; their admins sign in through Zer0 like everyone else. Off, tools0 serves the one configured
+     * tenant.
      */
     public boolean multiTenant() {
         return slack != null && slack.multiTenant();
@@ -152,8 +151,12 @@ public record Tools0Properties(
         return publicBaseUrl().regionMatches(true, 0, "https://", 0, 8);
     }
 
-    public boolean adminPasswordSet() {
-        return hasText(adminPassword);
+    /**
+     * Hosted mode: the app is reachable from the internet (an https public URL), serves several companies, or takes
+     * Slack events over HTTP. Hosted mode needs Zer0 (it refuses to start without it) and keeps /health to "UP".
+     */
+    public boolean hosted() {
+        return publicUrlIsHttps() || multiTenant() || (slack != null && slack.httpTransport());
     }
 
     private static boolean hasText(String s) {

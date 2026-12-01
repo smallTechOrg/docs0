@@ -27,6 +27,18 @@ import org.springframework.test.web.servlet.MockMvc;
 @Import(McpServerTest.FakeModel.class)
 class McpServerTest extends IntegrationTest {
 
+    /** Every MCP tool call needs a Zer0 identity: these calls come from a smalltech admin, minted by the fake Zer0. */
+    static final com.tools0.zer0.FakeZer0 ZER0 = com.tools0.zer0.FakeZer0.shared();
+
+    @org.springframework.test.context.DynamicPropertySource
+    static void zer0(org.springframework.test.context.DynamicPropertyRegistry registry) {
+        registry.add("tools0.zer0.issuer", () -> ZER0.issuer);
+    }
+
+    static String identity() {
+        return ZER0.mint(ZER0.identityClaims("smalltech", "admin"));
+    }
+
     /** A model that answers every question by citing the shared refund document. */
     @TestConfiguration
     static class FakeModel {
@@ -113,6 +125,7 @@ class McpServerTest extends IntegrationTest {
         if (auth != null) {
             request.header("Authorization", "Bearer " + auth);
         }
+        request.header("X-Zer0-Identity", identity());
         String body = mvc.perform(request).andReturn().getResponse().getContentAsString();
         return JsonParser.parseString(body).getAsJsonObject();
     }

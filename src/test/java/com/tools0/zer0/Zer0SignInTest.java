@@ -15,8 +15,8 @@ import org.springframework.mock.web.MockHttpSession;
 
 /**
  * Contract B: "Sign in with Google" via Zer0 on the admin pages (authorization code + PKCE S256, state, nonce,
- * code exchange, ID token verification, then tools0's own session), against the local fake Zer0. Legacy login is off
- * in this context (TOOLS0_LEGACY_LOGIN blank with Zer0 configured).
+ * code exchange, ID token verification, then tools0's own session), against the local fake Zer0. It is the only admin
+ * sign-in: there is no operator password, no Sign in with Slack and no "this machine" shortcut.
  */
 class Zer0SignInTest extends Zer0Test {
 
@@ -51,21 +51,28 @@ class Zer0SignInTest extends Zer0Test {
     }
 
     @Test
-    void theLoginPageOffersGoogleOnlyWhileLegacyLoginIsOff() throws Exception {
+    void theLoginPageOffersGoogleOnly() throws Exception {
         assertThat(mvc.perform(get("/admin/sources").accept("text/html")).andReturn().getResponse()
                 .getRedirectedUrl()).isEqualTo("/admin/login");
         String page = mvc.perform(get("/admin/login")).andReturn().getResponse().getContentAsString();
         assertThat(page).contains("Sign in with Google", "/auth/zer0/login")
-                .doesNotContain("Operator password", "Sign in with Slack");
+                .doesNotContain("Operator password", "Sign in with Slack", "Other ways in");
     }
 
     @Test
-    void theOperatorPasswordNoLongerOpensTheAdminPagesWhileLegacyLoginIsOff() throws Exception {
+    void noOtherCredentialOpensTheAdminPages() throws Exception {
         String basic = "Basic " + Base64.getEncoder().encodeToString("admin:operator-pw".getBytes(StandardCharsets.UTF_8));
         assertThat(mvc.perform(get("/admin/sources").header("Authorization", basic)).andReturn().getResponse()
                 .getStatus()).isEqualTo(401);
         assertThat(mvc.perform(get("/").header("Authorization", basic)).andReturn().getResponse().getStatus())
                 .isEqualTo(401);
+        // A request from this machine, without a session, is not let in either.
+        assertThat(mvc.perform(get("/admin/sources").with(r -> {
+            r.setRemoteAddr("127.0.0.1");
+            return r;
+        })).andReturn().getResponse().getStatus()).isEqualTo(401);
+        assertThat(mvc.perform(get("/admin").param("login", "password").accept("text/html")).andReturn()
+                .getResponse().getRedirectedUrl()).isEqualTo("/admin/login");
     }
 
     @Test
@@ -238,9 +245,9 @@ class Zer0SignInTest extends Zer0Test {
     }
 
     @Test
-    void theSlackSignInPathsAreOffWhileLegacyLoginIsOff() throws Exception {
-        assertThat(mvc.perform(get("/admin/login/slack")).andReturn().getResponse().getStatus()).isEqualTo(404);
+    void theSlackSignInPathsAreGone() throws Exception {
+        assertThat(mvc.perform(get("/admin/login/slack")).andReturn().getResponse().getStatus()).isIn(401, 404);
         assertThat(mvc.perform(get("/admin/login/callback").param("state", "s").param("code", "c")).andReturn()
-                .getResponse().getStatus()).isEqualTo(404);
+                .getResponse().getStatus()).isIn(401, 404);
     }
 }

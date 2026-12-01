@@ -14,8 +14,8 @@ import org.springframework.stereotype.Component;
  * Who may use tools0 over MCP (contract A). Zer0 sends the per-tenant MCP bearer token (service authentication,
  * unchanged) and, per person, {@code X-Zer0-Identity}. A tool call with the header is always verified: signature,
  * issuer, audience, expiry, typ, then the claim {@code tenant} must map to the tenant the MCP token belongs to, and
- * the person's tools0 role must be high enough for the tool. Without the header the call runs as before unless
- * TOOLS0_REQUIRE_IDENTITY is true.
+ * the person's tools0 role must be high enough for the tool. A call without the header is always refused: there is no
+ * anonymous use of tools0 over MCP.
  *
  * <p>This decides who may use tools0 at all. Which documents an answer may use is still decided by the audience
  * the caller sends, exactly as before.
@@ -62,13 +62,9 @@ public class McpIdentityGate {
     /** Decides a tools/call of {@code tool} for the MCP token's tenant, given the identity header (may be null). */
     public Decision check(long tenantId, String tool, String header) {
         if (header == null || header.isBlank()) {
-            if (props.requireIdentity()) {
-                log.info("MCP identity: tenant={} tool={} decision=refused reason=no identity", tenantId, tool);
-                return Decision.refuse("tools0 needs to know who is asking (no Zer0 identity was sent). "
-                        + "Ask a Zer0 admin.");
-            }
-            log.info("MCP identity: tenant={} tool={} decision=allowed reason=no identity (legacy)", tenantId, tool);
-            return Decision.allow(null);
+            log.info("MCP identity: tenant={} tool={} decision=refused reason=no identity", tenantId, tool);
+            return Decision.refuse("tools0 needs to know who is asking (no Zer0 identity was sent). "
+                    + "Ask a Zer0 admin.");
         }
         Identity who;
         try {

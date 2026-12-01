@@ -87,7 +87,7 @@ class SlackManifestTest {
         assertThat(map(settings, "interactivity")).containsEntry("is_enabled", true)
                 .containsEntry("request_url", "https://YOUR-DOMAIN/slack/interactions");
         assertThat(map(load("manifest-distributed.yml"), "oauth_config").get("redirect_urls")).asList()
-                .contains("https://YOUR-DOMAIN/slack/oauth/callback", "https://YOUR-DOMAIN/admin/login/callback");
+                .contains("https://YOUR-DOMAIN/slack/oauth/callback").doesNotContain("https://YOUR-DOMAIN/admin/login/callback");
         assertThat(map(load("manifest.yml"), "settings")).containsEntry("socket_mode_enabled", true);
     }
 

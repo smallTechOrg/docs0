@@ -16,7 +16,7 @@ class MultiTenantConfigTest {
     private static Tools0Properties props(String publicUrl, boolean multi) {
         return new Tools0Properties(null, null, null,
                 multi ? new Tools0Properties.Slack("", "", "id", "secret", "sign") : new Tools0Properties.Slack("", ""),
-                null, null, "", publicUrl, "");
+                null, null, "", publicUrl);
     }
 
     @Test

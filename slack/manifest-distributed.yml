@@ -6,9 +6,7 @@
 # 3. Basic Information -> App Credentials: copy Client ID, Client Secret and Signing Secret into
 #    TOOLS0_SLACK_CLIENT_ID, TOOLS0_SLACK_CLIENT_SECRET and TOOLS0_SLACK_SIGNING_SECRET.
 # 4. Manage Distribution -> activate public distribution, so other workspaces can install it.
-# 5. "Sign in with Slack" (admins sign in to tools0 with it) asks for the openid, email and profile user scopes
-#    when the person signs in. It needs no scope line in this file, only the redirect URL below
-#    (OAuth & Permissions -> Redirect URLs).
+# 5. Admins do not sign in with Slack: the admin pages use "Sign in with Google" through Zer0 only.
 display_information:
   name: tools0
   description: Answers questions from your company's docs, with sources.
@@ -24,7 +22,6 @@ features:
 oauth_config:
   redirect_urls:
     - https://YOUR-DOMAIN/slack/oauth/callback
-    - https://YOUR-DOMAIN/admin/login/callback
   scopes:
     bot:
       - app_mentions:read

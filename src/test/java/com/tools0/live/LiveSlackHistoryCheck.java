@@ -44,7 +44,7 @@ class LiveSlackHistoryCheck extends IntegrationTest {
     @Test
     void listsChannelsAndRendersTheLastDayOfOne() throws Exception {
         Tools0Properties props = new Tools0Properties(null, null, null,
-                new Tools0Properties.Slack(System.getenv("TOOLS0_SLACK_BOT_TOKEN"), ""), null, null, null, null, null);
+                new Tools0Properties.Slack(System.getenv("TOOLS0_SLACK_BOT_TOKEN"), ""), null, null, null, null);
         BoltSlackMessenger messenger = new BoltSlackMessenger(System.getenv("TOOLS0_SLACK_BOT_TOKEN"));
 
         List<ChannelInfo> channels = messenger.listChannels();

@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.tools0.IntegrationTest;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -14,8 +16,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
- * The plain test profile: no admin password, no Google OAuth client, no encryption key.
- * So /admin is for this machine only and the Sources page explains the setup.
+ * The plain test profile: no Zer0, no Google OAuth client, no encryption key. The only way into /admin and the status
+ * page is a Zer0 session: no password, no "this machine" shortcut. With one (as a Zer0 sign-in leaves it) the
+ * Sources page explains the setup.
  */
 @AutoConfigureMockMvc
 class AdminAccessTest extends IntegrationTest {
@@ -23,65 +26,55 @@ class AdminAccessTest extends IntegrationTest {
     @Autowired
     MockMvc mvc;
 
-    private static MockHttpServletRequestBuilder from(String remoteAddress, MockHttpServletRequestBuilder request) {
-        return request.with(r -> {
+    private static MockHttpServletRequestBuilder anonymous(String remoteAddress, MockHttpServletRequestBuilder request) {
+        return request.header(TestAdmin.ANONYMOUS, "1").with(r -> {
             r.setRemoteAddr(remoteAddress);
             return r;
         });
     }
 
     @Test
-    void withoutAPasswordTheLocalMachineIsAllowed() throws Exception {
-        for (String local : new String[] {"127.0.0.1", "::1", "0:0:0:0:0:0:0:1", "127.0.0.2"}) {
-            mvc.perform(from(local, get("/admin/sources"))).andExpect(status().isOk());
-        }
-    }
-
-    @Test
-    void withoutAPasswordEveryOtherAddressGets403() throws Exception {
-        for (String remote : new String[] {"203.0.113.9", "192.168.1.20", "10.0.0.5", "2001:db8::1", "not-an-ip-x"}) {
-            for (String path : new String[] {"/admin/sources", "/admin/sources/google/connect",
-                    "/admin/sources/google/callback", "/admin", "/admin/", "/admin/anything/else"}) {
-                mvc.perform(from(remote, get(path))).andExpect(status().isForbidden());
+    void withoutASessionNobodyGetsInNotEvenThisMachine() throws Exception {
+        String basic = "Basic " + Base64.getEncoder().encodeToString("admin:x".getBytes(StandardCharsets.UTF_8));
+        for (String remote : new String[] {"127.0.0.1", "::1", "203.0.113.9", "10.0.0.5"}) {
+            for (String path : new String[] {"/", "/admin/sources", "/admin/sources/google/connect",
+                    "/admin/sources/google/callback", "/admin", "/admin/", "/admin/anything/else", "/admin/model"}) {
+                mvc.perform(anonymous(remote, get(path))).andExpect(status().isUnauthorized());
+                mvc.perform(anonymous(remote, get(path)).header("Authorization", basic))
+                        .andExpect(status().isUnauthorized());
             }
-            mvc.perform(from(remote, post("/admin/sources/disconnect"))).andExpect(status().isForbidden());
-        }
-        // Even with the right password header, since no password is configured.
-        mvc.perform(from("203.0.113.9", get("/admin/sources")).header("Authorization", "Basic YWRtaW46"))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test
-    void aLoopbackRequestForAnotherHostNameIsRefused() throws Exception {
-        for (String host : new String[] {"evil.example", "evil.example:8080", "localhost.evil.example", "127.0.0.1.nip.io",
-                "10.0.0.5:8080", "[::2]", ""}) {
-            mvc.perform(get("/admin/sources").header("Host", host)).andExpect(status().isForbidden());
-        }
-        for (String host : new String[] {"localhost", "localhost:8090", "LOCALHOST:8080", "127.0.0.1", "127.0.0.1:8090",
-                "[::1]", "[::1]:8090"}) {
-            mvc.perform(get("/admin/sources").header("Host", host)).andExpect(status().isOk());
+            mvc.perform(anonymous(remote, post("/admin/sources/disconnect"))).andExpect(status().isUnauthorized());
         }
     }
 
     @Test
-    void aLocalRequestThatCameThroughAProxyIsNotTreatedAsLocal() throws Exception {
-        mvc.perform(get("/admin/sources").header("X-Forwarded-For", "203.0.113.9"))
-                .andExpect(status().isForbidden());
-        mvc.perform(get("/admin/sources").header("Forwarded", "for=203.0.113.9"))
-                .andExpect(status().isForbidden());
+    void aBrowserWithoutASessionIsSentToTheSignInPage() throws Exception {
+        mvc.perform(anonymous("127.0.0.1", get("/admin/sources")).accept("text/html"))
+                .andExpect(redirectedUrl("/admin/login"));
     }
 
     @Test
-    void theStatusPageAndHealthStayOpenAndTheStatusPageLinksToSources() throws Exception {
-        String status = mvc.perform(from("203.0.113.9", get("/"))).andExpect(status().isOk())
+    void withoutZer0TheSignInPageSaysSoAndNamesTheSettings() throws Exception {
+        String html = mvc.perform(anonymous("127.0.0.1", get("/admin/login"))).andExpect(status().isNotFound())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(status).contains("<a href=\"/admin/sources\">Sources</a>");
-        assertThat(status).contains("not connected — connect it on the Sources page");
+        assertThat(html).contains("not connected to Zer0").contains("TOOLS0_ZER0_ISSUER");
+        mvc.perform(anonymous("127.0.0.1", get("/auth/zer0/login"))).andExpect(status().isNotFound());
+    }
 
-        String health = mvc.perform(from("203.0.113.9", get("/health"))).andExpect(status().isOk())
+    @Test
+    void healthStaysOpenAndDetailedWhenNotHosted() throws Exception {
+        String health = mvc.perform(anonymous("203.0.113.9", get("/health"))).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         assertThat(health).contains("\"status\":\"UP\"").contains("\"Google Drive\":{")
                 .contains("\"state\":\"OFF\"");
+    }
+
+    @Test
+    void theStatusPageLinksToSourcesForASignedInAdmin() throws Exception {
+        String status = mvc.perform(get("/")).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString();
+        assertThat(status).contains("<a href=\"/admin/sources\">Sources</a>");
+        assertThat(status).contains("not connected — connect it on the Sources page");
     }
 
     @Test

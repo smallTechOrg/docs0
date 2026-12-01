@@ -18,15 +18,15 @@ class Zer0TokensTest {
     MutableClock clock;
     Zer0Tokens tokens;
 
-    static Zer0Properties props(String issuer, String tenantMap, boolean require, String legacy) {
-        return new Zer0Properties(issuer, FakeZer0.CLIENT_ID, FakeZer0.CLIENT_SECRET, "", tenantMap, require, legacy);
+    static Zer0Properties props(String issuer, String tenantMap) {
+        return new Zer0Properties(issuer, FakeZer0.CLIENT_ID, FakeZer0.CLIENT_SECRET, "", tenantMap);
     }
 
     @BeforeEach
     void setUp() {
         zer0.reset();
         clock = new MutableClock();
-        tokens = new Zer0Tokens(new Zer0Issuer(props(zer0.issuer, "", false, ""), clock), clock);
+        tokens = new Zer0Tokens(new Zer0Issuer(props(zer0.issuer, ""), clock), clock);
     }
 
     private void refused(String token, String reason) {
@@ -51,7 +51,7 @@ class Zer0TokensTest {
 
     @Test
     void anIssuerWithATrailingSlashInTheSettingStillMatches() throws Exception {
-        Zer0Tokens slash = new Zer0Tokens(new Zer0Issuer(props(zer0.issuer + "/", "", false, ""), clock), clock);
+        Zer0Tokens slash = new Zer0Tokens(new Zer0Issuer(props(zer0.issuer + "/", ""), clock), clock);
         assertThat(slash.verifyIdentity(zer0.mint(zer0.identityClaims("smalltech", "viewer"))).sub())
                 .isEqualTo("u_8f3a");
     }
@@ -183,7 +183,7 @@ class Zer0TokensTest {
 
     @Test
     void withoutAnIssuerNothingVerifies() {
-        Zer0Tokens off = new Zer0Tokens(new Zer0Issuer(props("", "", false, ""), clock), clock);
+        Zer0Tokens off = new Zer0Tokens(new Zer0Issuer(props("", ""), clock), clock);
         assertThatThrownBy(() -> off.verifyIdentity(zer0.mint(zer0.identityClaims("smalltech", "viewer"))))
                 .hasMessage("Zer0 is not configured");
     }
@@ -218,11 +218,10 @@ class Zer0TokensTest {
 
     @Test
     void settingsDefaultsAndTenantMap() {
-        assertThat(props("", "", false, "").legacyLoginEnabled()).isTrue();
-        assertThat(props(zer0.issuer, "", false, "").legacyLoginEnabled()).isFalse();
-        assertThat(props(zer0.issuer, "", false, "true").legacyLoginEnabled()).isTrue();
-        assertThat(props("", "", false, "false").legacyLoginEnabled()).isFalse();
-        Zer0Properties mapped = props(zer0.issuer, "smalltech-in:smalltech, Acme : acme-2,broken", false, "");
+        assertThat(props("", "").enabled()).isFalse();
+        assertThat(props(zer0.issuer, "").webSignIn()).isTrue();
+        assertThat(new Zer0Properties(zer0.issuer, "", "", "", "").webSignIn()).isFalse();
+        Zer0Properties mapped = props(zer0.issuer, "smalltech-in:smalltech, Acme : acme-2,broken");
         assertThat(mapped.tools0Slug("smalltech-in")).isEqualTo("smalltech");
         assertThat(mapped.tools0Slug("acme")).isEqualTo("acme-2");
         assertThat(mapped.tools0Slug("other")).isEqualTo("other");

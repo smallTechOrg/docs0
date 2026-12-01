@@ -76,7 +76,7 @@ class TwoTenantSlackTest {
                 new Tools0Properties.Tenant("smalltech", "smallTech"),
                 new Tools0Properties.Anthropic("", "test-model", new BigDecimal("2"), new BigDecimal("10"), 12),
                 new Tools0Properties.Budget(globalCap), new Tools0Properties.Slack("", ""),
-                new Tools0Properties.Drive(15, false), null, "", "", "");
+                new Tools0Properties.Drive(15, false), null, "", "");
         ConversationRepository conversations = new ConversationRepository(jdbc);
         InteractionRepository interactions = new InteractionRepository(jdbc);
         CorrectionFlow flow = new CorrectionFlow(new CorrectionDetector(llm, props), conversations, interactions,

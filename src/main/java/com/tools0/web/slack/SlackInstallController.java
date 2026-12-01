@@ -124,7 +124,7 @@ public class SlackInstallController {
         }
         return page(HttpStatus.OK, true, "tools0 is installed",
                 "tools0 is installed in " + team + ". Next: sign in to connect your docs.", null, "/admin/login",
-                "Sign in with Slack");
+                "Sign in");
     }
 
     /** The page for a client that is asking too often. */

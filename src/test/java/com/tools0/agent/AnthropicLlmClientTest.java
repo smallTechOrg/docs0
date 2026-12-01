@@ -138,7 +138,7 @@ class AnthropicLlmClientTest {
         Tools0Properties properties = new Tools0Properties(
                 null,
                 new Tools0Properties.Anthropic("", "claude-sonnet-5-5", BigDecimal.ONE, BigDecimal.TEN, 12),
-                null, null, null, null, null, null, null);
+                null, null, null, null, null, null);
 
         AnthropicLlmClient client = new AnthropicLlmClient(properties);
 

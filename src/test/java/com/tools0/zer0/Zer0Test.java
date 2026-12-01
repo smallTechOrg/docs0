@@ -10,13 +10,13 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * Base for the Zer0 identity tests: the hosted single-company setup (operator password set) pointed at the local
- * {@link FakeZer0}, with Zer0 sign-in configured and TOOLS0_LEGACY_LOGIN left blank (so off). The Zer0 tenant
- * {@code smalltech-in} maps to the tools0 tenant {@code smalltech}. All subclasses share one application context.
+ * Base for the Zer0 identity tests: the single-company setup pointed at the local {@link FakeZer0}, with Zer0
+ * sign-in configured and no automatic test sign-in, so every admin session here comes from the real sign-in. The
+ * Zer0 tenant {@code smalltech-in} maps to the tools0 tenant {@code smalltech}. All subclasses share one context.
  */
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
-        "tools0.admin-password=operator-pw",
+        "tools0.test.auto-admin=false",
         "tools0.public-url=http://localhost:8080",
         "tools0.zer0.client-id=" + FakeZer0.CLIENT_ID,
         "tools0.zer0.client-secret=" + FakeZer0.CLIENT_SECRET,

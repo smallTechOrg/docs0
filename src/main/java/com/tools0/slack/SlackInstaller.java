@@ -2,7 +2,6 @@ package com.tools0.slack;
 
 import com.tools0.config.Tools0Properties;
 import com.tools0.crypto.TokenCipher;
-import com.tools0.tenant.AdminEmails;
 import com.tools0.tenant.Tenant;
 import com.tools0.tenant.TenantService;
 import java.math.BigDecimal;
@@ -80,24 +79,12 @@ public class SlackInstaller {
     }
 
     /**
-     * Best effort, after the install has committed: the installer becomes an admin when their email is readable and
-     * the tenant has none yet, and gets a welcome message. Neither failing can fail the install.
+     * Best effort, after the install has committed: the installer gets a welcome message. Failing cannot fail the
+     * install. (Who may administer the company is decided in Zer0.)
      */
     public void greet(Result result) {
         if (result.installerUserId() == null || result.suspended()) {
             return;
-        }
-        try {
-            SlackMessenger messenger = messengers.forTenant(result.tenantId());
-            Optional<Tenant> tenant = tenants.findById(result.tenantId());
-            if (tenant.isPresent() && AdminEmails.parse(tenant.get().adminEmails()).isEmpty()) {
-                String email = messenger.userInfo(result.installerUserId()).email();
-                if (email != null && AdminEmails.valid(email.toLowerCase(Locale.ROOT))) {
-                    tenants.setAdminEmails(result.tenantId(), email.strip().toLowerCase(Locale.ROOT));
-                }
-            }
-        } catch (RuntimeException e) {
-            log.info("Installer email not read: tenant={} reason={}", result.tenantId(), reason(e));
         }
         try {
             SlackMessenger messenger = messengers.forTenant(result.tenantId());

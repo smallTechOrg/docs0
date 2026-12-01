@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 public class TenantService {
 
     private static final String COLUMNS =
-            "id, slug, name, slack_team_id, monthly_budget_usd, status, admin_emails";
+            "id, slug, name, slack_team_id, monthly_budget_usd, status";
 
     private final JdbcClient jdbc;
 
@@ -111,14 +111,8 @@ public class TenantService {
                 .param("usd", usd, java.sql.Types.NUMERIC).param("id", tenantId).update();
     }
 
-    public void setAdminEmails(long tenantId, String emails) {
-        jdbc.sql("UPDATE tenant SET admin_emails = :emails WHERE id = :id")
-                .param("emails", emails, java.sql.Types.VARCHAR).param("id", tenantId).update();
-    }
-
     private static Tenant row(java.sql.ResultSet rs) throws java.sql.SQLException {
         return new Tenant(rs.getLong("id"), rs.getString("slug"), rs.getString("name"),
-                rs.getString("slack_team_id"), rs.getBigDecimal("monthly_budget_usd"), rs.getString("status"),
-                rs.getString("admin_emails"));
+                rs.getString("slack_team_id"), rs.getBigDecimal("monthly_budget_usd"), rs.getString("status"));
     }
 }

@@ -64,9 +64,9 @@ There is no service account. An admin connects Drive from the dashboard.
   `TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET`) with redirect URI
   `<TOOLS0_PUBLIC_URL>/admin/sources/google/callback`, and `TOOLS0_ENCRYPTION_KEY`. When
   any is missing the Sources page explains what to set instead of showing the button.
-- **Admin access.** Pages under `/admin` require HTTP Basic auth with
-  `TOOLS0_ADMIN_PASSWORD` (user `admin`). When no password is set they are served only
-  to requests from the local machine.
+- **Admin access.** Pages under `/admin` (and the status page `/` of a single-company deployment) require
+  "Sign in with Google" via Zer0 with the tools0 role `admin` (spec/zer0-identity.md). There is no password and
+  no local-machine shortcut.
 
 ## C3. Cited answering (Phase 1)
 
@@ -350,28 +350,22 @@ one admin password, one configured tenant).
   default); both transports may coexist in multi-tenant mode.
 - **Single-company HTTP transport (hosted, scale to zero).** `TOOLS0_SLACK_TRANSPORT=http` with the bot token and
   `TOOLS0_SLACK_SIGNING_SECRET`: no Socket Mode; `/slack/events` and `/slack/interactions` serve the one company
-  (blank signing secret rejects everything); `/slack/install` and sign-in stay off unless multi-tenant mode is on. The
+  (blank signing secret rejects everything); `/slack/install` stays off unless multi-tenant mode is on. The
   request is held open until the handler has finished, at most `TOOLS0_SLACK_HOLD_OPEN_SECONDS` (default 270), because
   work after the response is frozen on request-based CPU; Slack's retries and duplicates of an event in flight get 200
   at once. An event from the not-yet-registered pilot workspace registers it on demand instead of being dropped.
   Status: `events over HTTP (signing secret set)`, OFF without the token or secret, DOWN when registration fails.
-- **Sign in with Slack.** `SlackAdminAuthenticator` (consulted first in this mode): `GET /admin/login` ->
-  Slack OpenID Connect with state and nonce in the session; the callback maps the person's workspace to the tenant
-  with that `slack_team_id` and admits them if their email is in `tenant.admin_emails` or Slack says they are a
-  workspace admin or owner. The `AdminPrincipal(tenantId, name, email, slackUserId)` lives in a server-side session
-  (id rotated at sign-in, `HttpOnly`, `SameSite=Lax`, `Secure` on https, 8-hour idle timeout and a 12-hour absolute
-  lifetime); `POST /admin/logout` ends it. The "may administer" check (admin list or workspace admin) is repeated
-  at most every 5 minutes per session; a failed check ends the session, and when Slack cannot be reached the last
-  good answer holds for 15 more minutes, then the session ends. The install and sign-in pages and their callbacks
+- **Admin sign-in.** Admins sign in with Google via Zer0 only (spec/zer0-identity.md); Sign in with Slack for admins
+  and the per-tenant admin email list were removed. The `AdminPrincipal(tenantId, name, email, zer0Subject)` lives in
+  a server-side session (id rotated at sign-in, `HttpOnly`, `SameSite=Lax`, `Secure` on https, 8-hour idle timeout
+  and a 12-hour absolute lifetime); `POST /admin/logout` ends it. The install and sign-in pages and their callbacks
   are limited to 30 requests a minute per address (the forwarded address counts only for connections from this
-  machine), and only a request that starts a flow creates a session.
-  Browsers without a session are redirected to `/admin/login`, other clients get 401, and the pilot's loopback
-  shortcut is off (in the pilot it also requires a `localhost`, `127.0.0.1` or `[::1]` Host header; set
-  `TOOLS0_ADMIN_PASSWORD` otherwise). A suspended tenant's admins see only a suspended page. The session's tenant is the only tenant
-  any admin page or form can touch.
+  machine), and only a request that starts a flow creates a session. Browsers without a session are redirected to
+  `/admin/login`, other clients get 401. A suspended tenant's admins see only a suspended page. The session's
+  tenant is the only tenant any admin page or form can touch.
 - **Landing page and Start.** `/` is a public landing page with **Add to Slack** and **Sign in**, and `/health`
   returns only `{"status":"UP"}`. `GET /admin/start` is the company's checklist (Slack connected, each source's
-  status with a link, inviting tools0, a sample question, the budget) and manages up to 20 admin emails.
+  status with a link, inviting tools0, a sample question, the budget) and says that admins are managed in Zer0.
 - **Links and unfurling.** A link in a model-written answer stays a link only when it is https and leads to the
   host of a cited document or to `slack.com`; any other URL is shown as code text. Posted messages set
   `unfurl_links` and `unfurl_media` to false (`chat.update` has no such option).

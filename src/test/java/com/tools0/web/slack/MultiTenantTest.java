@@ -6,11 +6,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.tools0.IntegrationTest;
 import com.tools0.slack.FakeSlackOAuth;
-import com.tools0.slack.FakeSlackSignIn;
 import com.tools0.slack.SlackInstaller;
 import com.tools0.slack.SlackWorkspaces;
 import com.tools0.source.slack.FakeSlack;
 import com.tools0.web.admin.FakeSlackConfig;
+import com.tools0.web.admin.TestAdmin;
 import java.net.URI;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -25,8 +25,10 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
- * Base for the multi-tenant tests: the three Slack app settings are set, a public https URL, an encryption key,
- * and Slack's OAuth, sign-in and Web API are fakes. All of them share one application context.
+ * Base for the multi-tenant tests: the three Slack app settings are set, a public https URL, an encryption key, Zer0
+ * settings (hosted mode needs them; the issuer is never called here), and Slack's OAuth and Web API are fakes.
+ * Admins are signed in with the session a Zer0 sign-in produces ({@link #signInAs}); the sign-in itself is covered by
+ * the Zer0 tests. All of them share one application context.
  */
 @AutoConfigureMockMvc
 @Import({FakeSlackConfig.class, MultiTenantTestConfig.class})
@@ -35,7 +37,11 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
         "tools0.slack.client-secret=client-secret-1",
         "tools0.slack.signing-secret=signing-secret-1",
         "tools0.public-url=https://tools0.example.test",
-        "tools0.encryption-key=dG9vbHMwLXRlc3Qta2V5LTMyLWJ5dGVzLWxvbmchISE="
+        "tools0.encryption-key=dG9vbHMwLXRlc3Qta2V5LTMyLWJ5dGVzLWxvbmchISE=",
+        "tools0.zer0.issuer=https://zer0.example.test",
+        "tools0.zer0.client-id=tools0",
+        "tools0.zer0.client-secret=zer0-secret-1",
+        "tools0.test.auto-admin=false"
 })
 public abstract class MultiTenantTest extends IntegrationTest {
 
@@ -43,7 +49,6 @@ public abstract class MultiTenantTest extends IntegrationTest {
 
     @Autowired protected MockMvc mvc;
     @Autowired protected FakeSlackOAuth oauth;
-    @Autowired protected FakeSlackSignIn signIn;
     @Autowired protected FakeSlack slack;
     @Autowired protected MutableClock clock;
     @Autowired protected SlackInstaller installer;
@@ -53,7 +58,6 @@ public abstract class MultiTenantTest extends IntegrationTest {
     @BeforeEach
     void resetFakes() {
         oauth.reset();
-        signIn.reset();
         slack.reset();
         clock.reset();
         limiter.reset();
@@ -81,25 +85,10 @@ public abstract class MultiTenantTest extends IntegrationTest {
                 .andReturn();
     }
 
-    /** Starts sign-in and returns the state. */
-    protected String startLogin(MockHttpSession session) throws Exception {
-        MvcResult result = mvc.perform(get("/admin/login").session(session).accept(HTML)).andReturn();
-        assertThat(result.getResponse().getStatus()).isEqualTo(302);
-        return param(result.getResponse().getRedirectedUrl(), "state");
-    }
-
-    protected MvcResult finishLogin(MockHttpSession session, String state) throws Exception {
-        return mvc.perform(get("/admin/login/callback").session(session).param("state", state).param("code", "c1"))
-                .andReturn();
-    }
-
-    /** Signs in with Slack as this person and returns the signed-in session (the id may differ from the one used). */
-    protected MockHttpSession signInAs(String email, String team, String userId) throws Exception {
-        signIn.signsInAs(email, team, userId, "Name " + userId);
+    /** A browser session signed in, through Zer0, as an admin of this tenant. */
+    protected MockHttpSession signInAs(long tenantId) {
         MockHttpSession session = new MockHttpSession();
-        MvcResult result = finishLogin(session, startLogin(session));
-        assertThat(result.getResponse().getStatus()).as("sign-in of " + userId).isEqualTo(302);
-        assertThat(result.getResponse().getRedirectedUrl()).isEqualTo("/admin/start");
+        TestAdmin.signIn(session, tenantId, clock.instant());
         return session;
     }
 

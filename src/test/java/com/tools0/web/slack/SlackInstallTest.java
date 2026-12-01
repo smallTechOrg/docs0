@@ -137,7 +137,6 @@ class SlackInstallTest extends MultiTenantTest {
         assertThat(created.slug()).isEqualTo("acme-inc");
         assertThat(created.name()).isEqualTo("Acme Inc.");
         assertThat(created.status()).isEqualTo(Tenant.ACTIVE);
-        assertThat(created.adminEmails()).isEqualTo("ina@acme.example");
         var installation = workspaces.byTeamId("T_ACME").orElseThrow();
         assertThat(installation.tenantId()).isEqualTo(created.id());
         assertThat(installation.botUserId()).isEqualTo("UBOTACME");
@@ -161,8 +160,8 @@ class SlackInstallTest extends MultiTenantTest {
         MvcResult blocked = mvc.perform(get("/slack/install").with(from("203.0.113.5"))).andReturn();
         assertThat(blocked.getResponse().getStatus()).isEqualTo(429);
         assertThat(blocked.getRequest().getSession(false)).isNull(); // a refused request starts no flow, so no session
-        // The same budget covers the sign-in page and the callbacks; another address has its own.
-        assertThat(mvc.perform(get("/admin/login").with(from("203.0.113.5"))).andReturn().getResponse().getStatus())
+        // The same budget covers the Zer0 sign-in start and the callbacks; another address has its own.
+        assertThat(mvc.perform(get("/auth/zer0/login").with(from("203.0.113.5"))).andReturn().getResponse().getStatus())
                 .isEqualTo(429);
         assertThat(mvc.perform(get("/slack/oauth/callback").with(from("203.0.113.5"))).andReturn().getResponse().getStatus())
                 .isEqualTo(429);
@@ -241,22 +240,21 @@ class SlackInstallTest extends MultiTenantTest {
     }
 
     @Test
-    void anInstallerWhoseEmailCannotBeReadStillInstallsAndIsLeftToSignInAsAWorkspaceAdmin() throws Exception {
+    void anInstallerWhoseEmailCannotBeReadStillInstalls() throws Exception {
         // No such user in the fake workspace: users.info fails, as it would without the email scope.
         MvcResult result = install();
 
         assertThat(result.getResponse().getStatus()).isEqualTo(200);
-        assertThat(tenants.findBySlackTeamId("T_ACME").orElseThrow().adminEmails()).isNull();
+        assertThat(tenants.findBySlackTeamId("T_ACME")).isPresent();
     }
 
     // ---- an existing company ----
 
     @Test
-    void reinstallingRenewsTheTokenAndKeepsTheTenantItsDataAndItsAdmins() throws Exception {
+    void reinstallingRenewsTheTokenAndKeepsTheTenantAndItsData() throws Exception {
         slack.user("UINSTALLER", "Ina", "ina@acme.example");
         install();
         Tenant first = tenants.findBySlackTeamId("T_ACME").orElseThrow();
-        tenants.setAdminEmails(first.id(), "boss@acme.example");
         new com.tools0.source.SourceRepository(jdbc).findOrCreate(first.id(), "GOOGLE_DRIVE", "Google Drive", "SHARED");
         oauth.next = new Installed("T_ACME", "Acme Renamed", "xoxb-the-new-token", "UBOTNEW", "chat:write", "UOTHER");
 
@@ -266,7 +264,6 @@ class SlackInstallTest extends MultiTenantTest {
         assertThat(tenantCount()).isEqualTo(2); // the local pilot tenant and Acme
         Tenant again = tenants.findBySlackTeamId("T_ACME").orElseThrow();
         assertThat(again.id()).isEqualTo(first.id());
-        assertThat(again.adminEmails()).isEqualTo("boss@acme.example");
         assertThat(workspaces.botToken(first.id())).contains("xoxb-the-new-token");
         assertThat(workspaces.byTeamId("T_ACME").orElseThrow().botUserId()).isEqualTo("UBOTNEW");
         assertThat(jdbc.sql("SELECT count(*) FROM source WHERE tenant_id = :t").param("t", first.id())
