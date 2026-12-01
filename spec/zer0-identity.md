@@ -88,7 +88,7 @@ outside the guard when Zer0 sign-in or multi-tenant mode is on; `/auth/zer0/*` i
 pilot the status page `/` needs the same sign-in, and `/health` says only UP.
 
 **Register at Zer0** the redirect URI `<TOOLS0_PUBLIC_URL>/auth/zer0/callback`, for the hosted service
-`https://tools0.smalltech.in/auth/zer0/callback` (plus the `run.app` URL if that is used before DNS).
+`https://tools0.smalltech.in/auth/zer0/callback`.
 
 ## Tests
 
