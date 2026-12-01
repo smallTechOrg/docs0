@@ -584,8 +584,8 @@ unless you pass `--apply`) and the GitHub Actions workflow `.github/workflows/de
    `run.googleapis.com` and `cloudscheduler.googleapis.com`, creates/updates `tools0-sync` and `tools0-digest`).
    Run the workflow with `steps` = `deploy jobs scheduler` if the deployer account may do this.
 6. **Domain (once):** `deploy/deploy.sh --apply --step domain` creates the Cloud Run domain mapping for
-   `tools0.smalltech.in` and the step prints the DNS record to add: `CNAME tools0 -> ghs.googlehosted.com.` Until DNS
-   and the certificate are ready, use `https://tools0-870371939888.us-central1.run.app`.
+   `tools0.smalltech.in` and the step prints the DNS record to add: `CNAME tools0 -> ghs.googlehosted.com.` Deploys pass
+   `--no-default-url`, so the service is reachable only on its domain, never on a `run.app` URL.
 
 ### Slack app changes (the owner makes these in api.slack.com)
 
@@ -613,7 +613,7 @@ anything; do not run it against the same Slack app. Two tools0 instances against
 ### Google Drive redirect URI
 
 On the Google OAuth client add the authorised redirect URI `$TOOLS0_PUBLIC_URL/admin/sources/google/callback`
-(`https://tools0.smalltech.in/admin/sources/google/callback`; add the `run.app` URL too if you use it before DNS), then
+(`https://tools0.smalltech.in/admin/sources/google/callback`), then
 open `/admin/sources` on the hosted URL and connect Google Drive.
 
 ### Checking, rollback

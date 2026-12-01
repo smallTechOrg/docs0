@@ -43,7 +43,7 @@ DB_NAME="${DB_NAME:-tools0}"
 DB_USER="${DB_USER:-tools0_app}"
 DOMAIN="${DOMAIN:-tools0.smalltech.in}"
 PUBLIC_URL="${PUBLIC_URL:-${TOOLS0_PUBLIC_URL:-https://tools0.smalltech.in}}"          # what Slack and browsers use
-SERVICE_URL="${SERVICE_URL:-https://${SERVICE}-${PROJECT_NUMBER}.${REGION}.run.app}"  # deterministic Cloud Run URL (works before DNS)
+SERVICE_URL="${SERVICE_URL:-https://tools0.smalltech.in}"  # the public domain; the Cloud Run run.app URL is turned off
 SYNC_SCHEDULE="${SYNC_SCHEDULE:-*/15 * * * *}"
 DIGEST_SCHEDULE="${DIGEST_SCHEDULE:-0 9 * * 1}"          # Monday 09:00 (Cloud Scheduler uses 5-field cron)
 SCHEDULE_TZ="${SCHEDULE_TZ:-${TOOLS0_TIMEZONE:-UTC}}"
@@ -152,7 +152,7 @@ step_deploy() {
   note "   If this gcloud version rejects --startup-probe, use 'gcloud beta run deploy'; Cloud Run's default TCP probe (up to 240 s) also works."
   run "gcloud run deploy $SERVICE --project $PROJECT --region $REGION --source . \\
     --service-account $SA \\
-    --allow-unauthenticated --port 8080 \\
+    --allow-unauthenticated --no-default-url --port 8080 \\
     --min-instances 0 --max-instances 1 --timeout 300 --concurrency 20 --cpu 1 --memory 1Gi --cpu-boost \\
     --network default --subnet default --vpc-egress private-ranges-only \\
     --startup-probe 'httpGet.path=/health,httpGet.port=8080,initialDelaySeconds=10,periodSeconds=10,timeoutSeconds=5,failureThreshold=18' \\
@@ -208,7 +208,7 @@ step_domain() {
   note "then add this DNS record at the DNS provider of ${DOMAIN#*.}:   CNAME   ${DOMAIN%%.*}   ->   ghs.googlehosted.com."
   note "(the sibling sales0.smalltech.in uses exactly that record; confirm with:"
   note " gcloud beta run domain-mappings describe --domain $DOMAIN --region $REGION --project $PROJECT --format='value(status.resourceRecords)')"
-  note "the certificate is issued automatically a few minutes after DNS resolves; until then use $SERVICE_URL"
+  note "the certificate is issued automatically a few minutes after DNS resolves (the run.app URL is off, so the service is reachable only once it is)"
 }
 
 step_rollback() {
