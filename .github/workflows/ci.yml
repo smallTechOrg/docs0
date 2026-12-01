@@ -1,0 +1,55 @@
+name: CI
+
+# Runs the test suite on every pull request and on every push to main. The job `test` is the required status check
+# for main, and a green run on main is what triggers the production deploy (deploy.yml listens for this workflow
+# with `workflow_run`).
+# Tests need a real PostgreSQL (src/test/resources/application-test.yml); a service container provides it. They never
+# call Anthropic, Slack, Google or any other external API: the live checks in com.tools0.live are named *Check (not
+# picked up by Surefire) and are also gated on TOOLS0_LIVE / credential env vars that are never set here.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17 # production runs on Cloud SQL Postgres 17
+        env:
+          POSTGRES_USER: tools0
+          POSTGRES_PASSWORD: tools0
+          POSTGRES_DB: tools0_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tools0 -d tools0_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TOOLS0_TEST_DATABASE_URL: jdbc:postgresql://localhost:5432/tools0_test
+      TOOLS0_DATABASE_USER: tools0
+      TOOLS0_DATABASE_PASSWORD: tools0
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25" # pom.xml <java.version>, Dockerfile eclipse-temurin:25
+          cache: maven
+
+      - name: Test
+        run: ./mvnw -B test

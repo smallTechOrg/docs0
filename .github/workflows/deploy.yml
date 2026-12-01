@@ -3,7 +3,8 @@ name: Deploy
 # Deploys the Cloud Run service `tools0` (project ai-agent-boilerplate0) with deploy/deploy.sh.
 #   - on demand: GitHub -> Actions -> Deploy -> "Run workflow" (pick the branch), or
 #       gh workflow run deploy.yml --ref <branch> [-f dry_run=true] [-f steps="deploy jobs"]
-#   - automatically on a push to main (see the comment on `push` below).
+#   - automatically after the CI workflow (ci.yml) succeeds for a push to main: `workflow_run` deploys exactly the
+#     commit CI tested (workflow_run.head_sha). A red CI, or a CI run for a pull request, never deploys.
 # Auth is keyless (Workload Identity Federation, provider `tools0-github` in pool `github`, restricted to this
 # repository; created once by `deploy/deploy.sh --apply --step wif`). No service-account key is stored anywhere.
 # Secrets live in Secret Manager (tools0-*); deploy/deploy.sh wires them into the service and jobs with
@@ -22,10 +23,12 @@ on:
         description: "deploy.sh steps, space separated (wif and domain are one-time and run by hand)"
         type: string
         default: "deploy jobs"
-  # There is no CI workflow in this repository yet, so a deploy cannot wait for a green CI. Until one exists the
-  # push trigger is the only automatic path: remove it (keep manual runs only) if deploying every merge is unwanted,
-  # and switch to `workflow_run` on [CI] once CI exists.
-  push:
+  # Deploy only what CI passed. A workflow_run workflow always runs from the default branch's copy of this file,
+  # with github.ref = refs/heads/main, so the WIF attribute condition (ref == refs/heads/main) and the `production`
+  # environment's branch rules still hold; the checkout below pins the commit CI tested.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
 
 # One deploy at a time; a newer request waits (never cancel a deploy half way through).
@@ -44,6 +47,14 @@ env:
 
 jobs:
   deploy:
+    # workflow_run: only a successful CI run for a push to main in this repository (the `branches` filter alone also
+    # matches a pull request whose head branch is called main, e.g. from a fork).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: production # the settings below live in this GitHub environment
@@ -76,6 +87,9 @@ jobs:
       TOOLS0_ZER0_TENANT_MAP: ${{ vars.TOOLS0_ZER0_TENANT_MAP }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # workflow_run: the commit CI tested (not whatever main points at now); workflow_dispatch: the chosen ref.
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
 
       - id: auth
         uses: google-github-actions/auth@v2
