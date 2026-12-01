@@ -41,7 +41,15 @@ public class ModelController {
         this.llm = llm;
     }
 
-    static boolean operator(AdminPrincipal admin) {
+    /**
+     * The operator: the password sign-in, or, in a single-company deployment, an admin signed in through Zer0 (there
+     * is only one workspace, so they run the deployment). A Slack or Zer0 admin of one company among several does not
+     * change the model for everyone.
+     */
+    boolean operator(AdminPrincipal admin) {
+        if (admin.zer0Subject() != null) {
+            return !props.multiTenant();
+        }
         return admin.slackUserId() == null;
     }
 
@@ -73,7 +81,7 @@ public class ModelController {
             @RequestParam(name = "action", defaultValue = "save") String action,
             RedirectAttributes flash) {
         if (!operator(admin)) {
-            flash.addFlashAttribute("error", "Only the operator (password sign-in) can change the model, because it "
+            flash.addFlashAttribute("error", "Only the operator can change the model, because it "
                     + "applies to every workspace.");
             return to();
         }

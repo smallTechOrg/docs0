@@ -1,0 +1,98 @@
+package com.tools0.zer0;
+
+import com.tools0.tenant.Tenant;
+import com.tools0.tenant.TenantService;
+import com.tools0.zer0.Zer0Tokens.Identity;
+import com.tools0.zer0.Zer0Tokens.Role;
+import java.util.Map;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+/**
+ * Who may use tools0 over MCP (contract A). Zer0 sends the per-tenant MCP bearer token (service authentication,
+ * unchanged) and, per person, {@code X-Zer0-Identity}. A tool call with the header is always verified: signature,
+ * issuer, audience, expiry, typ, then the claim {@code tenant} must map to the tenant the MCP token belongs to, and
+ * the person's tools0 role must be high enough for the tool. Without the header the call runs as before unless
+ * TOOLS0_REQUIRE_IDENTITY is true.
+ *
+ * <p>This decides who may use tools0 at all. Which documents an answer may use is still decided by the audience
+ * the caller sends, exactly as before.
+ */
+@Component
+public class McpIdentityGate {
+
+    public static final String HEADER = "X-Zer0-Identity";
+    static final String NO_ACCESS = "You don't have access to tools0. Ask a Zer0 admin.";
+
+    private static final Logger log = LoggerFactory.getLogger(McpIdentityGate.class);
+
+    /** Changing tools (they create something outside tools0) need editor; everything else viewer. */
+    static final Map<String, Role> REQUIRED = Map.of(
+            "linear_create_issue", Role.EDITOR,
+            "trello_create_card", Role.EDITOR);
+
+    /** The outcome: allowed (with the identity, if any) or refused with a plain reason. */
+    public record Decision(boolean allowed, Identity identity, String reason) {
+
+        static Decision allow(Identity identity) {
+            return new Decision(true, identity, null);
+        }
+
+        static Decision refuse(String reason) {
+            return new Decision(false, null, reason);
+        }
+    }
+
+    private final Zer0Properties props;
+    private final Zer0Tokens tokens;
+    private final TenantService tenants;
+
+    public McpIdentityGate(Zer0Properties props, Zer0Tokens tokens, TenantService tenants) {
+        this.props = props;
+        this.tokens = tokens;
+        this.tenants = tenants;
+    }
+
+    public static Role required(String tool) {
+        return REQUIRED.getOrDefault(tool == null ? "" : tool, Role.VIEWER);
+    }
+
+    /** Decides a tools/call of {@code tool} for the MCP token's tenant, given the identity header (may be null). */
+    public Decision check(long tenantId, String tool, String header) {
+        if (header == null || header.isBlank()) {
+            if (props.requireIdentity()) {
+                log.info("MCP identity: tenant={} tool={} decision=refused reason=no identity", tenantId, tool);
+                return Decision.refuse("tools0 needs to know who is asking (no Zer0 identity was sent). "
+                        + "Ask a Zer0 admin.");
+            }
+            log.info("MCP identity: tenant={} tool={} decision=allowed reason=no identity (legacy)", tenantId, tool);
+            return Decision.allow(null);
+        }
+        Identity who;
+        try {
+            who = tokens.verifyIdentity(header.strip());
+        } catch (Zer0Tokens.Invalid e) {
+            log.info("MCP identity: tenant={} tool={} decision=refused reason={}", tenantId, tool, e.getMessage());
+            return Decision.refuse("Your Zer0 identity could not be verified, so tools0 can't answer. Try again, or "
+                    + "ask a Zer0 admin.");
+        }
+        Optional<String> ownSlug = tenants.findById(tenantId).map(Tenant::slug);
+        String mapped = props.tools0Slug(who.tenant());
+        if (ownSlug.isEmpty() || !ownSlug.get().equals(mapped)) {
+            log.info("MCP identity: sub={} tenant={} tool={} decision=refused reason=tenant mismatch (token tenant={})",
+                    who.sub(), who.tenant(), tool, tenantId);
+            return Decision.refuse("You don't have access to tools0 for this workspace. Ask a Zer0 admin.");
+        }
+        Role needed = required(tool);
+        if (!who.atLeast(needed)) {
+            log.info("MCP identity: sub={} tenant={} tool={} decision=refused reason=needs {}", who.sub(),
+                    who.tenant(), tool, needed.label());
+            return Decision.refuse(needed == Role.VIEWER ? NO_ACCESS
+                    : "You need the " + needed.label() + " role for tools0 to do that. Ask a Zer0 admin.");
+        }
+        log.info("MCP identity: sub={} tenant={} tool={} decision=allowed", who.sub(), who.tenant(), tool);
+        return Decision.allow(who);
+    }
+}

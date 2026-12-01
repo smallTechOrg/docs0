@@ -107,6 +107,23 @@ tools0:
     cron: ${TOOLS0_DIGEST_CRON:0 0 9 * * MON}
     # Time zone of the cron schedule.
     zone: ${TOOLS0_TIMEZONE:UTC}
+  zer0:
+    # Zer0 identity (spec/zer0-identity.md). Unset issuer: nothing changes (no identity checks, today's admin login).
+    # Zer0's public base URL; tokens must carry it as iss. Keys come from its discovery document and JWKS.
+    issuer: ${TOOLS0_ZER0_ISSUER:}
+    # tools0's OIDC client at Zer0 for "Sign in with Google" on the admin pages (with the issuer, all three needed).
+    client-id: ${TOOLS0_ZER0_CLIENT_ID:}
+    client-secret: ${TOOLS0_ZER0_CLIENT_SECRET:}
+    # Optional Zer0 tenant slug: sent to Zer0 as a hint at sign-in, and then the only Zer0 tenant that may sign in.
+    tenant: ${TOOLS0_ZER0_TENANT:}
+    # zer0slug:tools0slug,... for Zer0 tenants whose slug differs from the tools0 tenant's slug. Unlisted: same slug.
+    tenant-map: ${TOOLS0_ZER0_TENANT_MAP:}
+    # true: an MCP tool call without a valid X-Zer0-Identity header is refused. false: such a call runs as before
+    # (a call that carries the header is always verified).
+    require-identity: ${TOOLS0_REQUIRE_IDENTITY:false}
+    # true keeps the older admin sign-ins (Sign in with Slack, the operator password, this machine) next to Zer0.
+    # Blank: true while the Zer0 sign-in is not configured, false once it is.
+    legacy-login: ${TOOLS0_LEGACY_LOGIN:}
   # Base64 of 32 random bytes. Encrypts the stored Google grant.
   encryption-key: ${TOOLS0_ENCRYPTION_KEY:}
   # Where a browser reaches this app. The Google redirect URI is <public-url>/admin/sources/google/callback.
