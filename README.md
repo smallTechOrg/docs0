@@ -402,6 +402,27 @@ own docs, run it as a distributed Slack app:
 Not built: per-company Anthropic keys (your key is shared, and so is the model bill), billing or plans,
 organization-wide Slack Enterprise Grid installs, and a super-admin console (use SQL).
 
+### Zer0 identity: Sign in with Google and who may use tools0
+
+Zer0 is the identity hub for all the agents (contract v1, [spec/zer0-identity.md](spec/zer0-identity.md)). Nothing
+changes until `TOOLS0_ZER0_ISSUER` is set.
+
+- **MCP.** With the issuer set, tools0 verifies the `X-Zer0-Identity` header Zer0 sends with each tool call (signed
+  by Zer0, keys from its JWKS). The person's Zer0 tenant must be the tenant of the MCP token (set
+  `TOOLS0_ZER0_TENANT_MAP=zer0slug:tools0slug` if the slugs differ), and they need the tools0 role `viewer` (or
+  `editor` to create a Linear issue or Trello card). Refusals come back as tool errors with a plain reason. Calls
+  without the header keep working until you set `TOOLS0_REQUIRE_IDENTITY=true`. Which documents an answer may use
+  is still decided by the audience Zer0 sends, as before.
+- **Admin sign-in.** Also set `TOOLS0_ZER0_CLIENT_ID` (normally `tools0`) and `TOOLS0_ZER0_CLIENT_SECRET` from
+  tools0's client registration at Zer0, and register the redirect URI `<TOOLS0_PUBLIC_URL>/auth/zer0/callback`
+  there (hosted: `https://tools0.smalltech.in/auth/zer0/callback`). The sign-in page then shows **Sign in with
+  Google**; a person gets in when Zer0 gives them the **tools0 `admin` role** in their company. tools0 keeps its own
+  session (8 hours idle, 12 hours at most); signing out of tools0 does not sign you out of Zer0. The admin email list
+  on the Start page applies only to Sign in with Slack.
+- **Old sign-ins.** Once Zer0 sign-in is configured, Sign in with Slack, the operator password and the "this machine"
+  shortcut stop working unless `TOOLS0_LEGACY_LOGIN=true` (a break-glass switch: the sign-in page then also offers
+  them).
+
 ## Use
 
 - Mention it in a channel: `@tools0 what is our refund policy?` It answers in a thread.
@@ -514,7 +535,8 @@ unless you pass `--apply`) and the GitHub Actions workflow `.github/workflows/de
   private-ranges-only`). The URL is `jdbc:postgresql://10.110.112.7:5432/tools0?sslmode=require`.
 - **Admin access.** In hosted mode `TOOLS0_ADMIN_PASSWORD` is required. `/admin/**` and the status page `/` need HTTP
   Basic (user `admin`); `/health` is public and returns only `{"status":"UP"}`. Loopback admin access does not apply on
-  Cloud Run.
+  Cloud Run. Once the Zer0 settings are set, they need Sign in with Google via Zer0 instead, and the password works only
+  with `TOOLS0_LEGACY_LOGIN=true` (see "Zer0 identity" above).
 - **Configuration is plain environment variables.** There is no Secret Manager. Settings and secrets live in the GitHub
   environment `production` and are written as environment variables on the Cloud Run service and jobs. Anyone who can
   view the service or job configuration in the Cloud console can read them, so keep project access small.
@@ -539,6 +561,10 @@ unless you pass `--apply`) and the GitHub Actions workflow `.github/workflows/de
    | `TOOLS0_DATABASE_PASSWORD` | secret | password of role `tools0_app`; generate once: `openssl rand -base64 24 \| tr -d '/+=\n'` |
    | `TOOLS0_GOOGLE_OAUTH_CLIENT_ID`, `TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET` | secret | Google OAuth web client for Drive sign-in |
    | `TOOLS0_CRON_TOKEN` | secret, optional | reserved; jobs replace internal endpoints so nothing needs it yet |
+   | `TOOLS0_ZER0_CLIENT_SECRET` | secret, optional | tools0's OIDC client secret at Zer0 (Sign in with Google) |
+   | `TOOLS0_ZER0_ISSUER`, `TOOLS0_ZER0_CLIENT_ID` | variable, optional | Zer0's public URL; tools0's client id at Zer0 (`tools0`). Unset issuer = no Zer0 identity |
+   | `TOOLS0_ZER0_TENANT`, `TOOLS0_ZER0_TENANT_MAP` | variable, optional | Zer0 tenant hint for sign-in; `zer0slug:tools0slug` mapping when slugs differ |
+   | `TOOLS0_REQUIRE_IDENTITY`, `TOOLS0_LEGACY_LOGIN` | variable, optional | default `false`; blank = old sign-ins on only while Zer0 sign-in is off (see [spec/zer0-identity.md](spec/zer0-identity.md)) |
    | `TOOLS0_PUBLIC_URL` | variable, optional | default `https://tools0.smalltech.in` |
    | `TOOLS0_TENANT_SLUG`, `TOOLS0_TENANT_NAME` | variable, optional | default `smalltech`, `smallTech` |
    | `TOOLS0_MONTHLY_BUDGET_USD`, `TOOLS0_ANTHROPIC_MODEL` | variable, optional | default `100`, `claude-sonnet-5-5` |
@@ -634,4 +660,6 @@ never sees or changes the other's data.
 - [spec/architecture.md](spec/architecture.md) — stack, layout, data model, access model
 - [spec/agent.md](spec/agent.md) — how the agent searches, answers and verifies quotes
 - [spec/capabilities.md](spec/capabilities.md) — behaviour, capability by capability
+- [spec/mcp.md](spec/mcp.md) — the MCP server Zer0 calls
+- [spec/zer0-identity.md](spec/zer0-identity.md) — Zer0 identity on MCP calls and Sign in with Google
 - [spec/roadmap.md](spec/roadmap.md) — phases

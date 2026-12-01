@@ -50,7 +50,11 @@ src/main/java/com/tools0/
   web/                          /health, status page (landing page in multi-tenant mode)
   web/slack/                    /slack/events and /slack/interactions (signed), Add to Slack install flow
   web/admin/                    admin guard, Sources page (connect Drive, pick folders, sync now), Start page,
-                                Sign in with Slack (AdminLoginController, SlackAdminAuthenticator)
+                                Sign in with Slack (AdminLoginController, SlackAdminAuthenticator), Zer0 admin
+                                sessions (Zer0AdminSessions)
+  web/zer0/                     Sign in with Google via Zer0 (Zer0LoginController, /auth/zer0/*)
+  zer0/                         Zer0 identity: settings, discovery/JWKS client, token verification, MCP identity
+                                gate (spec/zer0-identity.md)
   crypto/                       TokenCipher (AES-GCM for stored grants)
 src/main/resources/
   application.yml
@@ -200,7 +204,8 @@ than a thread-local or request-scoped holder, so code cannot run for a tenant no
 
 | Work | Where the tenant comes from |
 |---|---|
-| An admin request (`/admin/**`) | `AdminGuard` asks the one `AdminAuthenticator` who is signed in. It returns an `AdminPrincipal(tenantId, displayName)`, stored on the request; controllers receive it as a method parameter. Pilot: `LocalAdminAuthenticator` (TOOLS0_ADMIN_PASSWORD over HTTP Basic, or loopback when no password is set), which maps to the configured tenant. Multi-tenant mode (Phase 7b): `SlackAdminAuthenticator` is primary and reads the `AdminPrincipal` that Sign in with Slack stored in the server-side session; only a request carrying the operator password falls through to the pilot sign-in, and the loopback shortcut is off. |
+| An admin request (`/admin/**`) | `AdminGuard` asks the one `AdminAuthenticator` who is signed in. It returns an `AdminPrincipal(tenantId, displayName)`, stored on the request; controllers receive it as a method parameter. Pilot: `LocalAdminAuthenticator` (TOOLS0_ADMIN_PASSWORD over HTTP Basic, or loopback when no password is set), which maps to the configured tenant. Multi-tenant mode (Phase 7b): `SlackAdminAuthenticator` is primary and reads the `AdminPrincipal` that Sign in with Slack stored in the server-side session; only a request carrying the operator password falls through to the pilot sign-in, and the loopback shortcut is off. With Zer0 sign-in configured, `AdminGuard` first accepts a `Zer0AdminSessions` session (Sign in with Google via Zer0; Zer0 role `admin` for tools0 in the tenant the `tenant` claim maps to) and asks the authenticators above only while `TOOLS0_LEGACY_LOGIN` is on (spec/zer0-identity.md). |
+| An MCP call (`/mcp`) | The per-tenant bearer token (`McpTokens`). With `X-Zer0-Identity`, the person's Zer0 `tenant` must map to that same tenant and their role must allow the tool (`McpIdentityGate`, spec/zer0-identity.md). |
 | A Slack event, reaction or button click | The payload's workspace (`team_id`), over Socket Mode or HTTP. `SlackGateway` looks it up in `SlackWorkspaces.byTeamId` and calls the handler with that tenant id; an event from a workspace nobody registered, or that removed tools0, is ignored (only the team id is logged). Handlers never read a tenant from anywhere else. |
 | A scheduled job (`SyncScheduler`, startup sync, weekly digest) | Loops over `TenantService.active()`. Each tenant, and within it each configured connector, is tried on its own, so one failure never stops the rest. A suspended tenant is skipped. |
 | `/` and `/health` | Pilot: the configured local tenant only (`LocalTenantResolver`), as before. Multi-tenant mode: a public landing page and `{"status":"UP"}`. They never show any tenant's name or counts beyond the pilot's own. |
@@ -265,8 +270,11 @@ edges, faked in tests like `GoogleOAuth`. State (and nonce) are random, single-u
 and expire after 10 minutes (`Clock` bean). `SlackInstaller` turns an install into a tenant plus an encrypted
 installation, then greets the installer.
 
-**Sessions.** The admin session holds an `AdminPrincipal`; `AdminGuard` is unchanged (CSRF token per session on
-every non-read request). `/admin/login` and `/admin/login/callback` are excluded from the guard only in this mode.
+**Sessions.** The admin session holds an `AdminPrincipal`; `AdminGuard` checks a CSRF token per session on
+every non-read request. `/admin/login`, `/admin/login/slack` and `/admin/login/callback` are excluded from the guard
+in this mode and whenever Zer0 sign-in is configured. With Zer0 sign-in configured, Sign in with Slack
+(`/admin/login/slack`, `/admin/login/callback`) works only while `TOOLS0_LEGACY_LOGIN=true`; `/admin/login` then
+shows the choices instead of going straight to Slack (spec/zer0-identity.md).
 `MultiTenantConfig` sets the session cookie flags and warns at startup when the public URL is not https.
 
 ## Hosting

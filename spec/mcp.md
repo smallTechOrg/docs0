@@ -14,6 +14,14 @@ every agent in the stack. Zer0 reaches tools0 over the **Model Context Protocol*
   **Agents** admin page, is shown once, and is stored only as a SHA-256 hash. Missing or unknown token: HTTP
   401 with a JSON-RPC error. A revoked token stops working immediately. Every tool call is scoped to the token's
   tenant; nothing in the arguments can name another tenant.
+- **Who is asking (Zer0 identity):** Zer0 adds `X-Zer0-Identity: <JWT>` (contract v1, section A) next to the bearer
+  token. On `tools/call` tools0 verifies it (RS256 from Zer0's JWKS, `iss`, `aud` = `tools0`, `exp`/`iat` with 60 s
+  skew, `typ` = `zer0-identity`), requires the claim `tenant` (mapped with `TOOLS0_ZER0_TENANT_MAP`, else the same
+  slug) to be the token's tenant, and requires `viewer`+ for every tool and `editor`+ for `linear_create_issue` and
+  `trello_create_card`. A refusal is an `isError: true` result with a plain reason. Without the header a call runs as
+  before unless `TOOLS0_REQUIRE_IDENTITY=true`. `initialize`, `ping` and `tools/list` are not filtered. Identity
+  decides who may use tools0; the `audience` below still alone decides which documents. Details:
+  [zer0-identity.md](zer0-identity.md).
 
 ## Access control stays in code, not in the model
 
