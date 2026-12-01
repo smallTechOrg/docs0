@@ -281,8 +281,9 @@ tools0 is deployed to Cloud Run (project `ai-agent-boilerplate0`, `us-central1`)
 instance) on the shared Cloud SQL Postgres instance, with its own role and database. The database is created by the
 app at first boot (`TOOLS0_AUTO_CREATE_DATABASE`, `config/DatabaseBootstrap`, run from an `EnvironmentPostProcessor`
 before the DataSource exists). Slack reaches it over HTTP events (`TOOLS0_SLACK_TRANSPORT=http`); syncs and the weekly
-digest run as Cloud Run Jobs triggered by Cloud Scheduler (`TOOLS0_INTERNAL_SCHEDULER=false`); configuration is plain
-environment variables from a GitHub environment. `/admin/**` and `/` need Sign in with Google via Zer0, the
+digest run as Cloud Run Jobs triggered by Cloud Scheduler (`TOOLS0_INTERNAL_SCHEDULER=false`); the service and jobs run
+as the service account `tools0-run`, secrets come from Secret Manager (`--set-secrets`, version `latest`) and the other
+settings are plain environment variables from a GitHub environment. `/admin/**` and `/` need Sign in with Google via Zer0, the
 service refuses to start without the Zer0 settings, and `/health` returns only `UP`. See the README
 section "Deploying to Cloud Run" and `deploy/deploy.sh`.
 

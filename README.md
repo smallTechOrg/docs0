@@ -508,15 +508,15 @@ unless you pass `--apply`) and the GitHub Actions workflow `.github/workflows/de
 - **Background work is a Cloud Run Job, not a thread.** Document syncs and the weekly digest run as the Cloud Run Jobs
   `tools0-sync` and `tools0-digest` (the same image, started with `--tools0.job=sync` / `--tools0.job=digest`), triggered by
   Cloud Scheduler: `tools0-sync` every 15 minutes (`*/15 * * * *`), `tools0-digest` on Monday 09:00 (`0 9 * * 1`, in
-  `TOOLS0_TIMEZONE`, default UTC). Scheduler calls the Cloud Run Jobs `run` API with an OAuth token of the runtime
-  service account. The in-app scheduler is off in the service (`TOOLS0_INTERNAL_SCHEDULER=false`): no timer runs in the
+  `TOOLS0_TIMEZONE`, default UTC). Scheduler calls the Cloud Run Jobs `run` API with an OAuth token of its caller
+  account (`SCHEDULER_SA` in the deploy script, the account the infra repo configures). The in-app scheduler is off in the service (`TOOLS0_INTERNAL_SCHEDULER=false`): no timer runs in the
   service at all. A job starts the same image without a web server and without Slack listeners, registers the Slack
   workspace from `TOOLS0_SLACK_BOT_TOKEN`, does its work and exits (0 = it ran; a source that failed is recorded in the
   sync log and does not fail the job; non-zero = the job itself crashed). `tools0-sync` syncs every configured source of
   every active company; `tools0-digest` posts the weekly digest once per company per week. Two syncs of one source (two
   job runs, or a job and the service) are kept apart by a Postgres advisory lock; the loser logs "skipped" and stops.
 - **Sync now.** With `TOOLS0_SYNC_JOB_NAME` set, the Sources page "Sync now" buttons (Drive, Linear, Trello, Grain, Figma,
-  Gmail, Slack history) start `tools0-sync` for that one source through the Cloud Run Admin API (the service account needs
+  Gmail, Slack history) start `tools0-sync` for that one source through the Cloud Run Admin API (the runtime account `tools0-run` needs
   `run.jobs.runWithOverrides`; the `jobs` step of the deploy script grants `roles/run.developer` on `tools0-sync`, because
   `roles/run.invoker` alone does not cover per-run arguments). The page says "A sync was requested. It starts in a few seconds; this page refreshes while it runs." and
   the run appears when the job starts; if the request fails it says "Could not start the sync job (...). It will run at
@@ -532,9 +532,28 @@ unless you pass `--apply`) and the GitHub Actions workflow `.github/workflows/de
 - **Admin access.** `/admin/**` and the status page `/` need Sign in with Google via Zer0 (role `admin` for tools0);
   `/health` is public and returns only `{"status":"UP"}`. The service refuses to start without `TOOLS0_ZER0_ISSUER`,
   `TOOLS0_ZER0_CLIENT_ID` and `TOOLS0_ZER0_CLIENT_SECRET` (see "Zer0 identity" above).
-- **Configuration is plain environment variables.** There is no Secret Manager. Settings and secrets live in the GitHub
-  environment `production` and are written as environment variables on the Cloud Run service and jobs. Anyone who can
-  view the service or job configuration in the Cloud console can read them, so keep project access small.
+- **Own service account.** The service and both jobs run as `tools0-run@ai-agent-boilerplate0.iam.gserviceaccount.com`
+  (`SA` in the deploy script), not the default compute account. It can read only tools0's secrets and start
+  `tools0-sync` (`roles/run.developer`); the account and its grants are managed in the infra repo.
+- **Secrets live in Secret Manager.** Project `ai-agent-boilerplate0`, always version `latest`, attached with
+  `--set-secrets` to the service and both jobs, so neither GitHub nor the deploy ever sees the values:
+
+  | Env var | Secret |
+  |---|---|
+  | `TOOLS0_ANTHROPIC_API_KEY` | `tools0-anthropic-api-key` |
+  | `TOOLS0_SLACK_BOT_TOKEN` | `tools0-slack-bot-token` |
+  | `TOOLS0_ENCRYPTION_KEY` | `tools0-encryption-key` (encrypts stored grants; never change it without re-encrypting) |
+  | `TOOLS0_DATABASE_PASSWORD` | `tools0-database-password` |
+  | `TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET` | `tools0-google-oauth-client-secret` |
+  | `TOOLS0_ZER0_CLIENT_SECRET` | `tools0-zer0-client-secret` |
+  | `TOOLS0_CRON_TOKEN` | `tools0-cron-token` (reserved) |
+
+  `deploy.sh --apply` checks that each secret exists (by name only) before deploying. The other settings are plain
+  environment variables from the GitHub environment `production`.
+- **Rotating a secret.** Add a new version (`printf %s "$NEW" | gcloud secrets versions add tools0-anthropic-api-key
+  --data-file=- --project ai-agent-boilerplate0`, or in the console), then deploy again (Actions -> Deploy, steps
+  `deploy jobs`): a running revision keeps the value it started with. For the database password, also run
+  `deploy/deploy.sh --apply --step db-user` (it sets the role's password from the secret) right before the deploy.
 - **Cost.** A few US dollars a month at current list prices (mostly Cloud Scheduler and the job runtime every 15
   minutes; the service itself is free while idle). Check the Cloud Run pricing page.
 - **No data migrates from your laptop.** The hosted database `tools0` starts empty; documents re-sync from Drive after
@@ -542,20 +561,15 @@ unless you pass `--apply`) and the GitHub Actions workflow `.github/workflows/de
 
 ### One-time setup
 
-1. **GitHub environment.** Repository Settings -> Environments -> New environment `production`. Add the secrets and
-   variables below yourself in the GitHub page (Add environment secret / Add environment variable). Never paste a secret
-   into a chat or an issue.
+1. **Secret Manager and GitHub environment.** The seven secrets in the table above must exist in Secret Manager
+   (created with their values outside this repo; never paste a secret into a chat or an issue). Then Repository
+   Settings -> Environments -> New environment `production`, and add the settings below (Add environment secret /
+   Add environment variable).
 
    | Name | Kind | Purpose |
    |---|---|---|
-   | `TOOLS0_ANTHROPIC_API_KEY` | secret | Anthropic API key |
-   | `TOOLS0_SLACK_BOT_TOKEN` | secret | Slack bot token (`xoxb-...`) |
-   | `TOOLS0_SLACK_SIGNING_SECRET` | secret | Slack Basic Information -> Signing Secret; verifies events |
-   | `TOOLS0_ENCRYPTION_KEY` | secret | base64 of 32 random bytes (`openssl rand -base64 32`); encrypts stored Google grants. Back it up |
-   | `TOOLS0_DATABASE_PASSWORD` | secret | password of role `tools0_app`; generate once: `openssl rand -base64 24 \| tr -d '/+=\n'` |
-   | `TOOLS0_GOOGLE_OAUTH_CLIENT_ID`, `TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET` | secret | Google OAuth web client for Drive sign-in |
-   | `TOOLS0_CRON_TOKEN` | secret, optional | reserved; jobs replace internal endpoints so nothing needs it yet |
-   | `TOOLS0_ZER0_CLIENT_SECRET` | secret | tools0's OIDC client secret at Zer0 (Sign in with Google) |
+   | `TOOLS0_GOOGLE_OAUTH_CLIENT_ID` | secret | Google OAuth web client id for Drive sign-in (its secret is in Secret Manager) |
+   | `TOOLS0_SLACK_SIGNING_SECRET` | secret, optional | Slack Basic Information -> Signing Secret; only if tools0 itself takes Slack events |
    | `TOOLS0_ZER0_ISSUER`, `TOOLS0_ZER0_CLIENT_ID` | variable | Zer0's public URL; tools0's client id at Zer0 (`tools0`). Required: the deploy and the app refuse to run without them |
    | `TOOLS0_ZER0_TENANT`, `TOOLS0_ZER0_TENANT_MAP` | variable, optional | Zer0 tenant hint for sign-in; `zer0slug:tools0slug` mapping when slugs differ |
    | `TOOLS0_PUBLIC_URL` | variable, optional | default `https://tools0.smalltech.in` |
@@ -567,11 +581,12 @@ unless you pass `--apply`) and the GitHub Actions workflow `.github/workflows/de
 2. **Trust GitHub (once, by someone who can administer IAM):** `deploy/deploy.sh --step wif` to review, then
    `deploy/deploy.sh --apply --step wif`. It creates the Workload Identity provider `tools0-github` (pool `github`),
    restricted to `smallTechOrg/tools0`, and lets the existing deployer service account be impersonated from it.
-3. **Create the role (once):** with `TOOLS0_DATABASE_PASSWORD` exported in your shell,
-   `deploy/deploy.sh --apply --step db-user`. Re-running sets the same password again.
+3. **Create the role (once):** `deploy/deploy.sh --apply --step db-user`, as someone who may read the secret
+   `tools0-database-password` (the step sets the role's password to its latest version without printing it).
+   Re-running sets the password again.
 4. **First deploy, by hand or from the workflow.** Stop the laptop tools0 first (see below). Review the plan with a dry
    run, then apply: Actions -> Deploy -> Run workflow (tick *Dry run* first; the default steps are `deploy jobs`), or
-   locally with the variables exported: `deploy/deploy.sh`, then `deploy/deploy.sh --apply`. The first boot creates
+   locally with the non-secret variables exported: `deploy/deploy.sh`, then `deploy/deploy.sh --apply`. The first boot creates
    the database and runs the migrations (allow up to 3 minutes; the startup probe waits for `/health`).
 5. **Scheduler (once, and when a schedule changes):** `deploy/deploy.sh --apply --step scheduler` (enables
    `run.googleapis.com` and `cloudscheduler.googleapis.com`, creates/updates `tools0-sync` and `tools0-digest`).

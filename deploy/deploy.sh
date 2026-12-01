@@ -10,16 +10,22 @@
 # Default steps: db-user deploy jobs scheduler verify. `wif` (one-time GitHub Actions trust) and `domain` (custom
 # domain mapping) only run when asked for with --step.
 #
-# There is NO Secret Manager: every setting, secret or not, is a plain environment variable on Cloud Run, taken from
-# THIS process's environment (GitHub Actions fills it from the `production` environment's secrets and variables; see
-# README "Deploying to Cloud Run"). Values are written to a private temporary file for `--env-vars-file` and are never
-# printed. This script never reads or prints a .env file; it only references variable NAMES.
-# Required (apply only): TOOLS0_ANTHROPIC_API_KEY TOOLS0_SLACK_BOT_TOKEN TOOLS0_ENCRYPTION_KEY
-#   TOOLS0_DATABASE_PASSWORD TOOLS0_GOOGLE_OAUTH_CLIENT_ID TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET
-#   TOOLS0_ZER0_ISSUER TOOLS0_ZER0_CLIENT_ID TOOLS0_ZER0_CLIENT_SECRET (Zer0 is the only admin sign-in and every MCP
-#   tool call needs a Zer0 identity; the app refuses to start without them)
+# The service and both jobs run as their own service account $SA (tools0-run; it can read only tools0's secrets and
+# start tools0-sync), never as the default compute account.
+# Secrets live in Secret Manager (project $PROJECT) and reach Cloud Run as `--set-secrets NAME=secret:latest`, so a
+# deploy never sees their values. Rotate one: add a new version of the secret, then deploy again (service and jobs).
+#   TOOLS0_ANTHROPIC_API_KEY=tools0-anthropic-api-key  TOOLS0_SLACK_BOT_TOKEN=tools0-slack-bot-token
+#   TOOLS0_ENCRYPTION_KEY=tools0-encryption-key        TOOLS0_DATABASE_PASSWORD=tools0-database-password
+#   TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET=tools0-google-oauth-client-secret
+#   TOOLS0_ZER0_CLIENT_SECRET=tools0-zer0-client-secret TOOLS0_CRON_TOKEN=tools0-cron-token
+# With --apply the deploy checks that each secret exists (by name only; values are never read or printed).
+# Everything else is a plain environment variable taken from THIS process's environment (GitHub Actions fills it from
+# the `production` environment's variables; see README "Deploying to Cloud Run"). Those values are written to a
+# private temporary file for `--env-vars-file` and are never printed. This script never reads or prints a .env file.
+# Required (apply only): TOOLS0_GOOGLE_OAUTH_CLIENT_ID TOOLS0_ZER0_ISSUER TOOLS0_ZER0_CLIENT_ID (Zer0 is the only admin
+#   sign-in and every MCP tool call needs a Zer0 identity; the app refuses to start without them)
 # Optional (skipped when empty): TOOLS0_SLACK_SIGNING_SECRET (only if tools0 itself should take Slack events; Zer0
-#   does now) TOOLS0_CRON_TOKEN TOOLS0_TENANT_SLUG TOOLS0_TENANT_NAME TOOLS0_MONTHLY_BUDGET_USD
+#   does now) TOOLS0_TENANT_SLUG TOOLS0_TENANT_NAME TOOLS0_MONTHLY_BUDGET_USD
 #   TOOLS0_ANTHROPIC_MODEL TOOLS0_SLACK_HISTORY_DAYS TOOLS0_GRAIN_HISTORY_DAYS TOOLS0_GMAIL_HISTORY_DAYS
 #   TOOLS0_PROACTIVE_MAX_PER_HOUR TOOLS0_STALE_DAYS TOOLS0_AGENT_MAX_STEPS TOOLS0_NEW_TENANT_BUDGET_USD TOOLS0_TIMEZONE
 #   TOOLS0_ANTHROPIC_INPUT_PRICE TOOLS0_ANTHROPIC_OUTPUT_PRICE TOOLS0_DB_POOL_MAX
@@ -34,7 +40,8 @@ PROJECT_NUMBER="${PROJECT_NUMBER:-870371939888}"
 REGION="${REGION:-us-central1}"
 INSTANCE="${INSTANCE:-ai-agent-db}"
 DB_HOST="${DB_HOST:-10.110.112.7}"                       # ai-agent-db private IP (Direct VPC egress, like the sibling services)
-SA="${SA:-870371939888-compute@developer.gserviceaccount.com}"
+SA="${SA:-tools0-run@ai-agent-boilerplate0.iam.gserviceaccount.com}"   # runtime identity of the service and both jobs
+SCHEDULER_SA="${SCHEDULER_SA:-870371939888-compute@developer.gserviceaccount.com}"  # Cloud Scheduler's caller (as in infra)
 DEPLOYER_SA="${DEPLOYER_SA:-github-actions-deployer@ai-agent-boilerplate0.iam.gserviceaccount.com}"
 GITHUB_REPO="${GITHUB_REPO:-smallTechOrg/tools0}"
 SERVICE="${SERVICE:-tools0}"
@@ -76,10 +83,14 @@ run() {  # print the command exactly as it will run; execute it only with --appl
 }
 note() { echo "# $*"; }
 
-REQUIRED_ENV=(TOOLS0_ANTHROPIC_API_KEY TOOLS0_SLACK_BOT_TOKEN TOOLS0_ENCRYPTION_KEY
-  TOOLS0_DATABASE_PASSWORD TOOLS0_GOOGLE_OAUTH_CLIENT_ID TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET
-  TOOLS0_ZER0_ISSUER TOOLS0_ZER0_CLIENT_ID TOOLS0_ZER0_CLIENT_SECRET)
-OPTIONAL_ENV=(TOOLS0_SLACK_SIGNING_SECRET TOOLS0_CRON_TOKEN TOOLS0_TENANT_SLUG TOOLS0_TENANT_NAME TOOLS0_MONTHLY_BUDGET_USD TOOLS0_ANTHROPIC_MODEL
+# Secret Manager: env NAME=secret name (always version latest). The same set for the service and both jobs.
+SECRET_ENV=(TOOLS0_ANTHROPIC_API_KEY=tools0-anthropic-api-key TOOLS0_SLACK_BOT_TOKEN=tools0-slack-bot-token
+  TOOLS0_ENCRYPTION_KEY=tools0-encryption-key TOOLS0_DATABASE_PASSWORD=tools0-database-password
+  TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET=tools0-google-oauth-client-secret TOOLS0_ZER0_CLIENT_SECRET=tools0-zer0-client-secret
+  TOOLS0_CRON_TOKEN=tools0-cron-token)
+SET_SECRETS="$(for p in "${SECRET_ENV[@]}"; do printf '%s:latest,' "$p"; done)"; SET_SECRETS="${SET_SECRETS%,}"
+REQUIRED_ENV=(TOOLS0_GOOGLE_OAUTH_CLIENT_ID TOOLS0_ZER0_ISSUER TOOLS0_ZER0_CLIENT_ID)
+OPTIONAL_ENV=(TOOLS0_SLACK_SIGNING_SECRET TOOLS0_TENANT_SLUG TOOLS0_TENANT_NAME TOOLS0_MONTHLY_BUDGET_USD TOOLS0_ANTHROPIC_MODEL
   TOOLS0_SLACK_HISTORY_DAYS TOOLS0_GRAIN_HISTORY_DAYS TOOLS0_GMAIL_HISTORY_DAYS TOOLS0_PROACTIVE_MAX_PER_HOUR
   TOOLS0_STALE_DAYS TOOLS0_AGENT_MAX_STEPS TOOLS0_NEW_TENANT_BUDGET_USD TOOLS0_TIMEZONE TOOLS0_ANTHROPIC_INPUT_PRICE
   TOOLS0_ANTHROPIC_OUTPUT_PRICE TOOLS0_DB_POOL_MAX
@@ -114,7 +125,19 @@ for pair in pairs[ndefaults:]:
 json.dump(env, open(out, "w"))
 PY
 }
+check_secrets() {  # apply only: every Secret Manager secret must exist (metadata only; values are never read)
+  local missing=() p
+  for p in "${SECRET_ENV[@]}"; do
+    gcloud secrets describe "${p#*=}" --project "$PROJECT" --format='value(name)' >/dev/null 2>&1 || missing+=("${p#*=}")
+  done
+  if [ ${#missing[@]} -gt 0 ]; then
+    echo "ERROR: Secret Manager secrets missing (or not visible to this account) in $PROJECT: ${missing[*]}" >&2; exit 1
+  fi
+  note "ok: all ${#SECRET_ENV[@]} Secret Manager secrets exist"
+}
 describe_env() {
+  note "runtime service account: $SA"
+  note "secrets from Secret Manager (env name=secret, version latest): ${SECRET_ENV[*]}"
   note "env vars (names only; values come from this process's environment and are never printed):"
   note "  from environment, required: ${REQUIRED_ENV[*]}"
   note "  from environment, optional (skipped when empty): ${OPTIONAL_ENV[*]}"
@@ -129,9 +152,9 @@ step_wif() {
 
 step_db_user() {
   note "step: db-user (role only; the app creates database '$DB_NAME' itself on first boot and so owns it)"
-  note "the password is \$TOOLS0_DATABASE_PASSWORD (a GitHub environment secret you generate once, e.g. openssl rand -base64 24 | tr -d '/+=\\n'); never printed"
-  if [ "$APPLY" -eq 1 ]; then : "${TOOLS0_DATABASE_PASSWORD:?set TOOLS0_DATABASE_PASSWORD}"; fi
-  run "if gcloud sql users list --instance $INSTANCE --project $PROJECT --format='value(name)' | grep -qx $DB_USER; then gcloud sql users set-password $DB_USER --instance $INSTANCE --project $PROJECT --password \"\$TOOLS0_DATABASE_PASSWORD\"; else gcloud sql users create $DB_USER --instance $INSTANCE --project $PROJECT --password \"\$TOOLS0_DATABASE_PASSWORD\"; fi"
+  note "the password is the latest version of Secret Manager secret tools0-database-password (needs secretAccessor on it,"
+  note "so run this by hand as an admin, not from the workflow); it is read into a shell variable and never printed"
+  run "DBPW=\"\$(gcloud secrets versions access latest --secret tools0-database-password --project $PROJECT)\" && if gcloud sql users list --instance $INSTANCE --project $PROJECT --format='value(name)' | grep -qx $DB_USER; then gcloud sql users set-password $DB_USER --instance $INSTANCE --project $PROJECT --password \"\$DBPW\"; else gcloud sql users create $DB_USER --instance $INSTANCE --project $PROJECT --password \"\$DBPW\"; fi; unset DBPW"
 }
 
 step_deploy() {
@@ -147,7 +170,7 @@ step_deploy() {
     fi
   done
   describe_env
-  if [ "$APPLY" -eq 1 ]; then make_env_file; fi
+  if [ "$APPLY" -eq 1 ]; then make_env_file; check_secrets; fi
   note "Direct VPC egress to the private Cloud SQL IP, same as the sibling services: --network/--subnet default, private-ranges-only"
   note "startup probe: /health, up to 18 x 10 s = 3 minutes (first boot creates the database and runs the migrations)."
   note "   If this gcloud version rejects --startup-probe, use 'gcloud beta run deploy'; Cloud Run's default TCP probe (up to 240 s) also works."
@@ -157,14 +180,15 @@ step_deploy() {
     --min-instances 0 --max-instances 1 --timeout 300 --concurrency 20 --cpu 1 --memory 1Gi --cpu-boost \\
     --network default --subnet default --vpc-egress private-ranges-only \\
     --startup-probe 'httpGet.path=/health,httpGet.port=8080,initialDelaySeconds=10,periodSeconds=10,timeoutSeconds=5,failureThreshold=18' \\
-    --env-vars-file \"\$ENVFILE\""
+    --env-vars-file \"\$ENVFILE\" \\
+    --set-secrets '$SET_SECRETS'"
 }
 
 step_jobs() {
   note "step: jobs (Cloud Run Jobs from the SAME image the service runs; same env, same Direct VPC egress)"
   note "$SYNC_JOB runs '--tools0.job=sync'; $DIGEST_JOB runs '--tools0.job=digest'"
   describe_env
-  if [ "$APPLY" -eq 1 ]; then make_env_file; fi
+  if [ "$APPLY" -eq 1 ]; then make_env_file; check_secrets; fi
   local name arg
   for pair in "$SYNC_JOB:sync" "$DIGEST_JOB:digest"; do
     name="${pair%%:*}"; arg="${pair##*:}"
@@ -173,21 +197,22 @@ step_jobs() {
     --args=--tools0.job=$arg \\
     --service-account $SA --cpu 1 --memory 1Gi --tasks 1 --max-retries 0 --task-timeout 3600 \\
     --network default --subnet default --vpc-egress private-ranges-only \\
-    --env-vars-file \"\$ENVFILE\""
-    run "gcloud run jobs add-iam-policy-binding $name --project $PROJECT --region $REGION --member=serviceAccount:$SA --role=roles/run.invoker >/dev/null"
+    --env-vars-file \"\$ENVFILE\" \\
+    --set-secrets '$SET_SECRETS'"
+    run "gcloud run jobs add-iam-policy-binding $name --project $PROJECT --region $REGION --member=serviceAccount:$SCHEDULER_SA --role=roles/run.invoker >/dev/null"
   done
-  note "the service starts $SYNC_JOB with per-run arguments (Sync now); that needs run.jobs.runWithOverrides, which run.invoker lacks"
+  note "the service (as $SA) starts $SYNC_JOB with per-run arguments (Sync now); that needs run.jobs.runWithOverrides, which run.invoker lacks"
   run "gcloud run jobs add-iam-policy-binding $SYNC_JOB --project $PROJECT --region $REGION --member=serviceAccount:$SA --role=roles/run.developer >/dev/null"
 }
 
 step_scheduler() {
-  note "step: scheduler (Cloud Scheduler calls the Cloud Run Admin API 'run' method as $SA; create-or-update)"
+  note "step: scheduler (Cloud Scheduler calls the Cloud Run Admin API 'run' method as $SCHEDULER_SA; create-or-update)"
   run "gcloud services enable run.googleapis.com cloudscheduler.googleapis.com --project $PROJECT"
   local name schedule
   for pair in "$SYNC_JOB|$SYNC_SCHEDULE" "$DIGEST_JOB|$DIGEST_SCHEDULE"; do
     name="${pair%%|*}"; schedule="${pair#*|}"
     # run.googleapis.com is a Google API, so Scheduler authenticates with an OAuth access token of the service account.
-    run "if gcloud scheduler jobs describe $name --location $REGION --project $PROJECT >/dev/null 2>&1; then VERB=update; else VERB=create; fi; gcloud scheduler jobs \$VERB http $name --location $REGION --project $PROJECT --schedule '$schedule' --time-zone '$SCHEDULE_TZ' --uri 'https://run.googleapis.com/v2/projects/$PROJECT/locations/$REGION/jobs/$name:run' --http-method POST --oauth-service-account-email $SA --attempt-deadline 180s"
+    run "if gcloud scheduler jobs describe $name --location $REGION --project $PROJECT >/dev/null 2>&1; then VERB=update; else VERB=create; fi; gcloud scheduler jobs \$VERB http $name --location $REGION --project $PROJECT --schedule '$schedule' --time-zone '$SCHEDULE_TZ' --uri 'https://run.googleapis.com/v2/projects/$PROJECT/locations/$REGION/jobs/$name:run' --http-method POST --oauth-service-account-email $SCHEDULER_SA --attempt-deadline 180s"
   done
 }
 
