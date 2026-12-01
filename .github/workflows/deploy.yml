@@ -6,9 +6,10 @@ name: Deploy
 #   - automatically on a push to main (see the comment on `push` below).
 # Auth is keyless (Workload Identity Federation, provider `tools0-github` in pool `github`, restricted to this
 # repository; created once by `deploy/deploy.sh --apply --step wif`). No service-account key is stored anywhere.
-# All configuration comes from the GitHub environment `production`: secrets and variables are handed to
-# deploy/deploy.sh as environment variables and end up as plain environment variables on Cloud Run
-# (there is no Secret Manager). See README "Deploying to Cloud Run".
+# Secrets live in Secret Manager (tools0-*); deploy/deploy.sh wires them into the service and jobs with
+# --set-secrets, so this workflow never sees their values. The service and jobs run as tools0-run@, not the default
+# compute account. The remaining (non-secret) settings come from the GitHub environment `production` and end up as
+# plain environment variables on Cloud Run. See README "Deploying to Cloud Run".
 
 on:
   workflow_dispatch:
@@ -45,18 +46,14 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    environment: production # the secrets and variables below live in this GitHub environment
+    environment: production # the settings below live in this GitHub environment
     env:
-      # Secrets (environment secrets)
-      TOOLS0_ANTHROPIC_API_KEY: ${{ secrets.TOOLS0_ANTHROPIC_API_KEY }}
-      TOOLS0_SLACK_BOT_TOKEN: ${{ secrets.TOOLS0_SLACK_BOT_TOKEN }}
+      # Environment secrets still read here (not in Secret Manager): the OAuth client id is not secret but lives
+      # with the secrets; the Slack signing secret is optional (Zer0 takes Slack events now).
+      # TOOLS0_ANTHROPIC_API_KEY, TOOLS0_SLACK_BOT_TOKEN, TOOLS0_ENCRYPTION_KEY, TOOLS0_DATABASE_PASSWORD,
+      # TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET, TOOLS0_ZER0_CLIENT_SECRET and TOOLS0_CRON_TOKEN come from Secret Manager.
       TOOLS0_SLACK_SIGNING_SECRET: ${{ secrets.TOOLS0_SLACK_SIGNING_SECRET }}
-      TOOLS0_ENCRYPTION_KEY: ${{ secrets.TOOLS0_ENCRYPTION_KEY }}
-      TOOLS0_DATABASE_PASSWORD: ${{ secrets.TOOLS0_DATABASE_PASSWORD }}
       TOOLS0_GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.TOOLS0_GOOGLE_OAUTH_CLIENT_ID }}
-      TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET }}
-      TOOLS0_CRON_TOKEN: ${{ secrets.TOOLS0_CRON_TOKEN }}
-      TOOLS0_ZER0_CLIENT_SECRET: ${{ secrets.TOOLS0_ZER0_CLIENT_SECRET }}
       # Variables (environment variables; all optional, deploy.sh has defaults)
       TOOLS0_PUBLIC_URL: ${{ vars.TOOLS0_PUBLIC_URL }}
       TOOLS0_TENANT_SLUG: ${{ vars.TOOLS0_TENANT_SLUG }}
@@ -72,7 +69,7 @@ jobs:
       TOOLS0_NEW_TENANT_BUDGET_USD: ${{ vars.TOOLS0_NEW_TENANT_BUDGET_USD }}
       TOOLS0_TIMEZONE: ${{ vars.TOOLS0_TIMEZONE }}
       TOOLS0_DB_POOL_MAX: ${{ vars.TOOLS0_DB_POOL_MAX }}
-      # Zer0 identity (spec/zer0-identity.md): issuer, client id and the secret above are required
+      # Zer0 identity (spec/zer0-identity.md): issuer and client id are required (the secret is in Secret Manager)
       TOOLS0_ZER0_ISSUER: ${{ vars.TOOLS0_ZER0_ISSUER }}
       TOOLS0_ZER0_CLIENT_ID: ${{ vars.TOOLS0_ZER0_CLIENT_ID }}
       TOOLS0_ZER0_TENANT: ${{ vars.TOOLS0_ZER0_TENANT }}
