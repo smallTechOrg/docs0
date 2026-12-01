@@ -84,6 +84,11 @@ tools0:
   grain:
     # How many days of Grain recordings (notes and transcripts) are indexed.
     days: ${TOOLS0_GRAIN_HISTORY_DAYS:365}
+  figma:
+    # Figma's REST API; only tests point this elsewhere.
+    api-url: ${TOOLS0_FIGMA_API_URL:https://api.figma.com}
+    # Most characters of text indexed per Figma file (and per file's comments); the rest is marked truncated.
+    max-chars: ${TOOLS0_FIGMA_MAX_CHARS:100000}
   gmail:
     # How many days of mail (threads) are indexed for each chosen mailbox.
     days: ${TOOLS0_GMAIL_HISTORY_DAYS:90}

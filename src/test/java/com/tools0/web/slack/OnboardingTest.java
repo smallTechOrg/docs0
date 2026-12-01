@@ -61,10 +61,10 @@ class OnboardingTest extends MultiTenantTest {
         String html = html("/admin/start");
 
         assertThat(html).contains("Slack is connected").contains("tools0 helper").contains("Acme Inc.");
-        for (String anchor : new String[] {"drive", "linear", "trello", "grain", "slack", "gmail"}) {
+        for (String anchor : new String[] {"drive", "linear", "trello", "grain", "figma", "slack", "gmail"}) {
             assertThat(html).contains("href=\"/admin/sources#" + anchor + "\"");
         }
-        assertThat(html).contains("Google Drive").contains("Linear").contains("Trello").contains("Grain")
+        assertThat(html).contains("Google Drive").contains("Linear").contains("Trello").contains("Grain").contains("Figma")
                 .contains("Slack history").contains("Gmail").contains("Not set up");
         assertThat(html).contains("/invite @tools0").contains("Try it").contains("Admins");
         assertThat(html).containsPattern("spent \\$<span>0\\.00</span><span> of the \\$<span>25\\.00</span> monthly cap");

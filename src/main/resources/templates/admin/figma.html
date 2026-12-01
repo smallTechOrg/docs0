@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><title>tools0 Figma section</title></head>
+<body>
+<!-- The Figma section of the Sources page: personal access token, teams by id, projects, access check, sync. -->
+<th:block th:fragment="figma(p)">
+  <h2 id="figma">Figma</h2>
+
+  <!-- Cannot store a secret yet -->
+  <div class="card pad" th:if="${p.state == 'setup'}" id="figma-setup">
+    <p><b>Figma needs a one-time setup before it can be connected.</b></p>
+    <p>Add <code>TOOLS0_ENCRYPTION_KEY</code> to the <code>.env</code> file and restart tools0. It is 32 random
+      bytes in base64; make one with <code>openssl rand -base64 32</code>. tools0 encrypts the token you paste
+      with it.</p>
+  </div>
+
+  <!-- Not connected -->
+  <div class="card pad" th:if="${p.state == 'disconnected'}" id="figma-not-connected">
+    <p><b>Figma is not connected.</b></p>
+    <p>tools0 reads the files of the Figma projects you choose: each file's pages, its top-level frames with their
+      names and text, and its comments. Everyone who asks tools0 can see what it finds there, like the Drive folders
+      you choose. It never edits or comments on anything in Figma. At most
+      <span th:text="${#numbers.formatInteger(p.maxChars, 1, 'COMMA')}">100,000</span> characters of text are
+      indexed per file.</p>
+    <ol>
+      <li>In Figma open <b>Settings → Security → Personal access tokens</b> and choose <b>Generate new token</b>.
+        Give it read-only access to <b>current user</b>, <b>file content</b>, <b>file versions</b>,
+        <b>comments</b> and <b>projects</b>. Use the account of someone who is a member of the teams to index.</li>
+      <li>Copy the token. Figma tokens expire; make a new one and connect again when it does.</li>
+      <li>Paste it below. tools0 tests it, then stores it encrypted.</li>
+    </ol>
+    <form method="post" action="/admin/sources/figma/connect">
+      <input type="hidden" name="_csrf" th:value="${csrf}">
+      <p><input type="password" name="token" placeholder="figd_…" autocomplete="off" required
+                style="width:100%;font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)"></p>
+      <button class="primary" type="submit">Connect Figma</button>
+    </form>
+  </div>
+
+  <!-- Connected -->
+  <th:block th:if="${p.state == 'connected'}">
+    <div class="card" id="figma-connected">
+      <div class="row">
+        <div class="detail">Connected as <b th:text="${p.account}">Asha</b> ·
+          <span th:text="${p.documents}">0</span> documents indexed. The token is stored encrypted and is not shown.</div>
+        <div class="actions" th:if="${!p.confirmDisconnect}">
+          <a class="button danger" href="/admin/sources?confirm=figma#figma">Disconnect</a>
+        </div>
+      </div>
+      <div class="row" th:if="${p.confirmDisconnect}" id="figma-confirm-disconnect">
+        <div class="detail"><b>Disconnect Figma?</b> tools0 forgets the token and stops using Figma files in
+          answers. You can connect again later.</div>
+        <div class="actions">
+          <form method="post" action="/admin/sources/figma/disconnect">
+            <input type="hidden" name="_csrf" th:value="${csrf}">
+            <button class="danger" type="submit">Yes, disconnect</button>
+          </form>
+          <a class="button" href="/admin/sources#figma">Cancel</a>
+        </div>
+      </div>
+    </div>
+
+    <h3 style="padding-left:0;margin-top:16px">Teams</h3>
+    <div class="card" id="figma-teams">
+      <div class="row" th:each="t : ${p.teams}">
+        <div class="detail"><span class="name" th:text="${t.name}">Design</span>
+          <span class="sub" th:text="${'team ' + t.id}">team 123</span></div>
+        <div class="actions">
+          <form method="post" action="/admin/sources/figma/teams/remove">
+            <input type="hidden" name="_csrf" th:value="${csrf}">
+            <input type="hidden" name="id" th:value="${t.id}">
+            <button type="submit">Remove</button>
+          </form>
+        </div>
+      </div>
+      <div class="empty" th:if="${p.teams.isEmpty()}">No team yet. Figma cannot tell tools0 which teams you are in,
+        so add each one by its id.</div>
+      <div class="row">
+        <form method="post" action="/admin/sources/figma/teams/add" style="display:flex;gap:8px;width:100%">
+          <input type="hidden" name="_csrf" th:value="${csrf}">
+          <input type="text" name="team" placeholder="Team id, or the team's link (…/files/team/1234567890/…)"
+                 autocomplete="off" required
+                 style="flex:1;font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)">
+          <button type="submit">Add team</button>
+        </form>
+      </div>
+    </div>
+    <p class="sub" style="margin-top:8px">Open the team in Figma: its id is the number after <code>/team/</code> in
+      the address bar.</p>
+
+    <div class="card msg error" th:if="${p.listError != null}" id="figma-error" th:text="${p.listError}">error</div>
+
+    <th:block th:if="${!p.teams.isEmpty() and p.choices != null}">
+      <h3 style="padding-left:0;margin-top:16px">Projects to include</h3>
+      <form method="post" action="/admin/sources/figma/projects">
+        <input type="hidden" name="_csrf" th:value="${csrf}">
+        <div class="card" id="figma-choices">
+          <div class="empty" th:if="${p.choices.isEmpty()}">These teams have no projects.</div>
+          <label class="row" th:each="c : ${p.choices}"
+                 th:style="${c.indent} ? 'cursor:pointer;padding-left:32px' : 'cursor:pointer'">
+            <input type="checkbox" name="choice" th:value="${c.value}" th:checked="${c.checked}">
+            <span class="name" th:text="${c.label}">Name</span>
+          </label>
+        </div>
+        <p style="margin-top:10px"><button class="primary" type="submit">Save</button></p>
+      </form>
+      <p class="sub" style="margin-top:8px">Nothing is indexed until you tick at least one.</p>
+    </th:block>
+
+    <h3 style="padding-left:0;margin-top:16px">Sync</h3>
+    <div class="card" id="figma-sync">
+      <div class="row">
+        <div class="detail" th:if="${p.syncRunning}"><b class="OFF">Sync running…</b> This page refreshes by itself.</div>
+        <div class="detail" th:if="${!p.syncRunning}">tools0 syncs by itself every few minutes and reads a file again
+          only when it changed (comments once a day). Check access counts the files it can read now.</div>
+        <div class="actions" th:if="${!p.syncRunning}">
+          <form method="post" action="/admin/sources/figma/check">
+            <input type="hidden" name="_csrf" th:value="${csrf}">
+            <button type="submit">Check access</button>
+          </form>
+          <form method="post" action="/admin/sources/figma/sync">
+            <input type="hidden" name="_csrf" th:value="${csrf}">
+            <button class="primary" type="submit">Sync now</button>
+          </form>
+        </div>
+      </div>
+      <div class="row" th:each="r : ${p.runs}">
+        <div class="detail">
+          <span th:text="${r.started}">time</span>
+          · <span th:text="${r.run.counts.added}">0</span> added
+          · <span th:text="${r.run.counts.updated}">0</span> updated
+          · <span th:text="${r.run.counts.removed}">0</span> removed
+          · <span th:text="${r.run.counts.failed}">0</span> failed
+          <span th:if="${r.run.error != null}" class="DOWN" th:text="${' · ' + r.run.error}"></span>
+        </div>
+        <div class="state" th:classappend="${r.state}" th:text="${r.label}">Complete</div>
+      </div>
+      <div class="empty" th:if="${p.runs.isEmpty()}">No sync has run yet.</div>
+    </div>
+  </th:block>
+</th:block>
+</body>
+</html>

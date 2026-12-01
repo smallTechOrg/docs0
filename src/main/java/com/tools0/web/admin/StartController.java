@@ -38,6 +38,7 @@ public class StartController {
 
     private static final List<String[]> SOURCES = List.of(new String[] {"Google Drive", "drive"},
             new String[] {"Linear", "linear"}, new String[] {"Trello", "trello"}, new String[] {"Grain", "grain"},
+            new String[] {"Figma", "figma"},
             new String[] {"Slack history", "slack"}, new String[] {"Gmail", "gmail"});
 
     private final TenantService tenants;

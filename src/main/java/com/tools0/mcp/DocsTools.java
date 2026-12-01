@@ -110,7 +110,7 @@ public class DocsTools {
                 "required", List.of("channel_id"));
         return List.of(
                 tool("ask_docs", "Answer a question from smallTech's documents (Google Drive, Gmail, Grain, Slack "
-                                + "history, Linear, Trello) with verified quotes and links. Says plainly when nothing "
+                                + "history, Linear, Trello, Figma) with verified quotes and links. Says plainly when nothing "
                                 + "is found.",
                         obj("question", obj("type", "string"), "audience", audience, "conversation", conversation,
                                 "asker_slack_id", obj("type", "string")),

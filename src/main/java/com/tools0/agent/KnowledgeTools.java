@@ -32,10 +32,10 @@ final class KnowledgeTools {
     static final String RECENT = "list_recent_documents";
     static final String SUBMIT = "submit_answer";
 
-    static final List<String> SOURCE_KINDS = List.of("GOOGLE_DRIVE", "LINEAR", "TRELLO", "SLACK", "GRAIN", "GMAIL");
+    static final List<String> SOURCE_KINDS = List.of("GOOGLE_DRIVE", "LINEAR", "TRELLO", "SLACK", "GRAIN", "GMAIL", "FIGMA");
     private static final Map<String, String> SOURCE_NAMES =
             Map.of("GOOGLE_DRIVE", "Drive", "LINEAR", "Linear", "TRELLO", "Trello", "SLACK", "Slack",
-                    "GRAIN", "Grain", "GMAIL", "Gmail");
+                    "GRAIN", "Grain", "GMAIL", "Gmail", "FIGMA", "Figma");
 
     static final int PAGE_CHARS = 60_000;
     static final int SEARCH_DEFAULT_LIMIT = 8;

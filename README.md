@@ -1,6 +1,6 @@
 # tools0
 
-Connects the tools a company uses (Google Drive, Gmail, Linear, Trello, Grain, Slack history, ...) and makes
+Connects the tools a company uses (Google Drive, Gmail, Linear, Trello, Grain, Figma, Slack history, ...) and makes
 their data and actions available to the Zer0 agents over MCP (`/mcp`, see `spec/mcp.md`). People talk to
 **Zer0** in Slack; Zer0 calls tools0 to answer from the company's own content with source links and quoted
 snippets. (Formerly **docs0**, renamed on 2026-12-01; tokens issued as `d0-mcp-…` keep working.)
@@ -11,13 +11,14 @@ against the source document before it is shown.
 
 **Status:** all phases are built (0 scaffold, 1 Drive answers, 2 feedback and corrections, 3 Linear and Trello,
 4 Grain, Slack history and audience-aware access, 5 Gmail, 6 repeat-question answers, stale flags and Insights,
-7 multi-company onboarding). It answers from Google Drive, Linear, Trello, Grain, Slack history and Gmail
+7 multi-company onboarding). It answers from Google Drive, Linear, Trello, Grain, Figma, Slack history and Gmail
 (each mailbox private to its owner), can file a Linear issue or Trello card when asked (after the
 asker confirms), answers repeat questions in channels you opt in, flags answers that lean on old
 documents, and reports what people ask (Insights, weekly digest). See [spec/roadmap.md](spec/roadmap.md).
 The tests use fakes for every network edge, so these need real credentials to verify: Slack (events, scopes,
 `conversations.info` replies, Add to Slack and Sign in with Slack), Anthropic, Google Drive and Gmail
-(domain-wide delegation), Linear, Trello and Grain. The live checks under `src/test/java/com/tools0/live` do that.
+(domain-wide delegation), Linear, Trello, Grain and Figma (Figma has no live check yet; its client is tested only
+against a local fake Figma server). The live checks under `src/test/java/com/tools0/live` do that.
 
 ## What you need
 
@@ -161,6 +162,38 @@ transcript with a time and speaker per line. A recording whose transcript is not
 indexed with what exists and refreshed at the next syncs. **Disconnect** deletes the stored token
 and removes Grain recordings from answers.
 
+### Figma (optional)
+
+Figma needs no OAuth client, only the `TOOLS0_ENCRYPTION_KEY` from step 3. tools0 reads the files of the Figma
+projects you choose and never changes anything in Figma.
+
+**Who sees it.** Like the Drive folders you choose, the Figma projects you choose are **shared team knowledge**:
+anyone who asks tools0, in any channel, can get an answer from them. tools0 does not copy Figma's per-file sharing,
+so only tick projects the whole team may see.
+
+1. In Figma open **Settings → Security → Personal access tokens** and choose **Generate new token**. Give it
+   read-only access to **current user**, **file content**, **file versions**, **comments** and **projects**. Use
+   the account of someone who is a member of the teams you want indexed. Copy the token (it starts with `figd_`).
+   Figma tokens expire: when one does, the Sources page and the status page say "Figma rejected the access token";
+   make a new one and connect again.
+2. Open <http://localhost:8080/admin/sources>, find **Figma**, paste the token and click **Connect Figma**. tools0
+   tests it with one call and stores it only if Figma accepts it. The page then shows the account; the token is
+   never shown again.
+3. Figma cannot tell tools0 which teams you are in, so **add each team by its id**: open the team in Figma and copy
+   the number after `/team/` in the address bar, or paste the whole link, and click **Add team**.
+4. Tick the **projects** to include, or "Every project of <team>, new ones too", and **Save**. Nothing is indexed
+   until something is ticked. **Check access** shows how many files tools0 can read per project; **Sync now** starts
+   a sync (otherwise it runs at startup and every 15 minutes).
+
+Indexed, per file: a document with the file's name, project, team, when it was last changed and by whom, its
+pages and their top-level frames, each with its own link and the text on it; and, when the file has comments, a
+second document "Comments: <file>" with every comment's author, date and text, whether it is open or resolved, the
+frame it is pinned to, and its replies. Links open the file in Figma, or the exact page or frame. A file is read
+again only when it changed; comments of unchanged files are refreshed once a day. At most
+`TOOLS0_FIGMA_MAX_CHARS` characters of text are indexed per file (default 100,000); a longer file is cut and the
+document says so. tools0 stays within Figma's rate limits by waiting when Figma asks it to, and stops for that run
+when Figma asks for a long pause. **Disconnect** deletes the stored token and removes Figma files from answers.
+
 ### Slack history and private channels
 
 tools0 can also learn from what your team says in Slack, so it can answer "what did we decide
@@ -301,7 +334,7 @@ that Slack did not accept the message.
 ```
 
 Open <http://localhost:8080> for the status page: connection state for the Database, Slack, Anthropic,
-Google Drive, Gmail, Linear, Trello, Grain and Slack history, the document count, the last sync and this month's spend, with a link to the
+Google Drive, Gmail, Linear, Trello, Grain, Figma and Slack history, the document count, the last sync and this month's spend, with a link to the
 Sources page. `/health` returns the same as JSON; when `TOOLS0_ADMIN_PASSWORD` is set the status page asks for
 that password (user `admin`) and `/health` returns only `{"status":"UP"}`. Without `TOOLS0_ADMIN_PASSWORD` the admin pages are served
 only to requests from this machine **for a `localhost`, `127.0.0.1` or `[::1]` host name** (any other `Host`
@@ -359,8 +392,8 @@ own docs, run it as a distributed Slack app:
 7. **Google Drive caveat.** All companies connect Google Drive through the one Google OAuth client you configured
    (`TOOLS0_GOOGLE_OAUTH_CLIENT_ID`). For other companies' admins to sign in with it, that client must be set up as
    an **External** app and pass Google's OAuth verification (Drive read-only is a restricted scope). With an
-   **Internal** client only people in your own Google Workspace domain can connect Drive. Linear, Trello and Grain
-   are connected with each company's own keys and are unaffected.
+   **Internal** client only people in your own Google Workspace domain can connect Drive. Linear, Trello, Grain and
+   Figma are connected with each company's own keys and are unaffected.
 8. **Isolation.** Every table carries the company's id, every query filters on it, and the database refuses a row
    that points at another company's row. An admin's session holds the one company they signed in to; no URL,
    form field or header can change it. Each company has its own Slack workspace and bot token, its own sources and
@@ -465,8 +498,8 @@ unless you pass `--apply`) and the GitHub Actions workflow `.github/workflows/de
   sync log and does not fail the job; non-zero = the job itself crashed). `tools0-sync` syncs every configured source of
   every active company; `tools0-digest` posts the weekly digest once per company per week. Two syncs of one source (two
   job runs, or a job and the service) are kept apart by a Postgres advisory lock; the loser logs "skipped" and stops.
-- **Sync now.** With `TOOLS0_SYNC_JOB_NAME` set, the Sources page "Sync now" buttons (Drive, Linear, Trello, Grain, Gmail,
-  Slack history) start `tools0-sync` for that one source through the Cloud Run Admin API (the service account needs
+- **Sync now.** With `TOOLS0_SYNC_JOB_NAME` set, the Sources page "Sync now" buttons (Drive, Linear, Trello, Grain, Figma,
+  Gmail, Slack history) start `tools0-sync` for that one source through the Cloud Run Admin API (the service account needs
   `run.jobs.runWithOverrides`; the `jobs` step of the deploy script grants `roles/run.developer` on `tools0-sync`, because
   `roles/run.invoker` alone does not cover per-run arguments). The page says "A sync was requested. It starts in a few seconds; this page refreshes while it runs." and
   the run appears when the job starts; if the request fails it says "Could not start the sync job (...). It will run at

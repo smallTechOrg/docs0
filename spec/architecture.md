@@ -39,6 +39,8 @@ src/main/java/com/tools0/
   source/linear/, source/trello/  LinearClient/TrelloClient (network edge), connection, connector, rendering
   source/slack/                 Slack history connector (channel selection, rendering, sync)
   source/gmail/                 GmailClient (network edge), service-account token source, connection, connector
+  source/figma/                 FigmaClient (network edge, REST with X-Figma-Token), connection (token, teams,
+                                projects), connector, rendering
   action/                       PendingAction, drafts repository, ActionService (the only writes)
   budget/                       BudgetService: hard monthly spend cap
   agent/                        AgentService (tool loop), tools, AnswerVerifier, LlmClient
@@ -72,8 +74,9 @@ src/test/java/com/tools0/        mirrors main
 - **Degraded boot.** The app must start with any external credential missing. A missing
   Slack, Drive or Anthropic credential disables that integration and shows on the status
   page; it never crashes startup.
-- **Network edges behind interfaces.** `LlmClient`, `DriveClient`, `LinearClient`, `TrelloClient`
-  and `SlackMessenger` are interfaces so tests substitute fakes. Everything else is tested for real.
+- **Network edges behind interfaces.** `LlmClient`, `DriveClient`, `LinearClient`, `TrelloClient`, `FigmaClient`
+  and `SlackMessenger` are interfaces so tests substitute fakes. (`HttpFigmaClient` is tested against a local fake
+  Figma HTTP server instead, `tools0.figma.api-url` pointing at it.) Everything else is tested for real.
 - **One LLM loop per question.** Never call the model per document, per line or per
   token of output.
 - **Run command.** `./mvnw spring-boot:run` from the repo root. Port from
@@ -154,9 +157,18 @@ Phase 5 adds (migration `V6__gmail_and_private_answers.sql`):
 
 Later phases add channel settings.
 
+SMA-115 (Figma) adds no migration:
+
+- `source.kind` value `FIGMA` (name `Figma`, visibility `SHARED`). Its secret is the personal access token as
+  encrypted JSON in `source_credential.encrypted_secret`; `config` is `{"teams":[{id,name,allProjects}],
+  "projects":[{id,name,teamId}]}`.
+- Two documents per file: `file:<key>` (mime `application/vnd.figma.file`) and `comments:<key>`
+  (`application/vnd.figma.comments`, only when the file has comments). `document.version` of the file document is
+  `<figma version>;comments=<yyyy-mm-dd>`, the day its comments were last read.
+
 ## Access model (implemented in Phase 4a)
 
-A document is either **shared** (`restricted = false`, the default: Drive, Linear, Trello, public
+A document is either **shared** (`restricted = false`, the default: Drive, Linear, Trello, Grain, Figma, public
 Slack channels) or **restricted** (`restricted = true`), in which case `document_principal` holds who
 may see it: for a private Slack channel, the channel's current members (Slack ids, plus their emails
 when known); for Gmail, the mailbox owner's email plus any extra viewers of that mailbox. Writes replace the principal set (`DocumentStore.
