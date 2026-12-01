@@ -8,7 +8,7 @@ with links and quoted snippets, and it learns from the team's corrections.
 
 | Area | Decision |
 |---|---|
-| Sources | Google Drive, Linear, Trello, Grain, Slack history, Gmail. Drive first; the rest arrive one phase at a time. |
+| Sources | Google Drive, Linear, Trello, Grain, Slack history, Gmail, Figma (read-only: chosen teams' and projects' files, frames, text and comments). Drive first; the rest arrive one phase at a time. |
 | Outputs | Cited answer in thread (links + quoted snippets), cross-tool summaries, FAQ and team insights. |
 | Surfaces | @tools0 in channels, DMs, proactive answers in opted-in channels. No slash command. |
 | Session | A thread is one conversation. Follow-ups in a thread need no @mention. Anyone can join. A DM is one long-running chat. |
@@ -18,7 +18,7 @@ with links and quoted snippets, and it learns from the team's corrections.
 | Retrieval | No vector RAG, no embeddings. Agentic search: Claude drives search and read tools over a synced keyword index and reads whole documents. |
 | Proactive | Suggested follow-ups, stale-doc flags, answers to repeat questions in opted-in channels. |
 | Write access | Read-only everywhere, except creating new Linear issues and Trello cards. Never edit or delete. |
-| Access model | Admin-selected Drive, Linear, Trello, Grain content is shared team knowledge. Private Slack channels and Gmail are restricted: an answer uses only what every member of the conversation's audience can access. |
+| Access model | Admin-selected Drive, Linear, Trello, Grain and Figma content is shared team knowledge. Private Slack channels and Gmail are restricted: an answer uses only what every member of the conversation's audience can access. |
 | Gmail | Workspace admin connects all mailboxes (domain-wide delegation). A mailbox is visible only to its owner. |
 | Corrections | 👎 flags an answer and tools0 asks what was wrong. A reply can correct it. Admin reviews corrections. A correction is cited by author when used. |
 | Answer display | Answer, numbered source links, quoted snippets. Live status line while working. |
@@ -30,6 +30,8 @@ with links and quoted snippets, and it learns from the team's corrections.
 ## Assumptions
 
 - Assumed: Grain notes are shared team knowledge, like Drive.
+- Assumed (SMA-115): the Figma files of the teams and projects an admin chooses are shared team knowledge,
+  like the Drive folders an admin chooses. Figma's per-file sharing is not mirrored.
 - Drive is connected by an admin's Google sign-in and a folder selection (user decision,
   replacing the earlier service-account plan). Domain-wide delegation is set up in the
   Gmail phase.

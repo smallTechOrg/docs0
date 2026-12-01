@@ -75,7 +75,7 @@ clarifying questions, honest "I don't know", suggested people, conflict handling
 
 ## C4. Status page (Phase 1)
 
-`/` shows: a link to the Sources page; connection state, with the reason when one is off, for every component: Database, Slack, Anthropic, Google Drive, Gmail, Linear, Trello, Grain and Slack history;
+`/` shows: a link to the Sources page; connection state, with the reason when one is off, for every component: Database, Slack, Anthropic, Google Drive, Gmail, Linear, Trello, Grain, Slack history and Figma;
 document count; last sync run; number of questions answered. `/health` returns JSON
 `{"status":"UP", ...}` with the same component states. No secrets are shown.
 
@@ -382,3 +382,69 @@ Intentionally not built: per-tenant Anthropic keys (the operator's key and model
 plans, organization-wide (Enterprise Grid) installs, a super-admin console (per-tenant budget and suspension are
 set in SQL), and Google Drive for other companies still depends on the shared Google OAuth client being an
 External, verified app.
+
+## C12. Figma (SMA-115)
+
+**Built.** Source `Figma` (kind `FIGMA`, visibility `SHARED`). Read-only: tools0 never edits, comments on or
+otherwise changes anything in Figma.
+
+- **Access decision.** The files of the teams and projects an admin chooses are shared team knowledge, exactly
+  like the Drive folders an admin chooses: anyone who asks tools0 may get an answer from them, in any channel.
+  Figma's own per-file sharing is not mirrored (the token's owner sees what they see). An admin who does not want
+  a project in answers does not tick it.
+- **Connect.** On the Sources page the admin pastes a Figma personal access token (header `X-Figma-Token`), made
+  under Settings, Security, Personal access tokens with read access to current user, file content, file versions,
+  comments and projects. tools0 tests it with `GET /v1/me` and stores it only if Figma accepts it, AES-256-GCM
+  encrypted per tenant in `source_credential.encrypted_secret` like Grain's token; the page shows the handle and
+  email the test returned, never the token. No OAuth: the other connectors use pasted keys, and an OAuth app would
+  need a Figma app registration per deployment. Figma tokens expire; a rejected token fails the run with
+  "Figma rejected the access token (it may have expired). Reconnect Figma on the Sources page."
+- **Choose.** Figma's API cannot list a person's teams, so the admin adds each team by its id or pastes the team's
+  link (`.../files/team/<id>/...`); tools0 checks it with `GET /v1/teams/:id/projects` and stores its name (at
+  most 20 teams). The page then lists every project of the entered teams to tick, plus one "Every project of
+  <team>, new ones too" box per team. `source.config` = `{"teams":[{id,name,allProjects}],
+  "projects":[{id,name,teamId}]}`. Nothing is indexed until something is ticked; removing a team drops its
+  projects, and unticked projects' files are removed at the next sync.
+- **Check access, Sync now, Disconnect** work as for the other tools: Check access counts the files of each
+  chosen project (`GET /v1/projects/:id/files`), Sync now starts a sync (or the Cloud Run job), the last five
+  runs are listed, and Disconnect deletes the token and marks every Figma document deleted. Syncs also run every
+  15 minutes with the others.
+- **Documents.** Per file two documents. `file:<key>` (title the file name, mime `application/vnd.figma.file`,
+  owner the person who made the newest version per `GET /v1/files/:key/versions`, modified time the file's
+  `last_modified`) with labelled File, Type, Project, Team, Last modified (with "by <who>"), Link and Pages, then
+  per page a `Page:` line with its link and per top-level node (frame, section, component, group, or a text
+  directly on the page) a `Frame:` (or Section, Component, ...) line, its link, and its text. `comments:<key>`
+  (title `Comments: <file name>`, mime `application/vnd.figma.comments`, only when the file has comments): a
+  summary line (threads, open, resolved), then each thread oldest first as `[date] author (open|resolved date):
+  message`, the frame it is pinned to as a link, and replies indented. Links are
+  `https://www.figma.com/design/<key>/<name>` (FigJam `/board/`, Slides `/slides/`) and add
+  `?node-id=<page or frame id with ':' as '-'>` for a page, frame or pinned comment. Every document's `url` is the
+  file link, so a citation opens the file; the agent can give a frame's link from the text.
+- **Staying shallow.** `GET /v1/files/:key?depth=2` gives pages and top-level nodes only; the text under the
+  top-level nodes comes from `GET /v1/files/:key?ids=<up to 50 node ids>`, a batch at a time, stopping once the
+  file's text cap is reached or after 1,000 top-level nodes. Text is every `characters` field in the subtree
+  (text layers; stickies and shapes in FigJam).
+- **Cap and truncation.** At most `tools0.figma.max-chars` characters (`TOOLS0_FIGMA_MAX_CHARS`, default 100,000)
+  of page and frame text per file, and the same for a file's comments. A cut is recorded in the document itself,
+  as `[Truncated: this file has more text than tools0 indexes (100,000 characters). Open it in Figma for the
+  rest.]`, and logged with the file key.
+- **Incremental.** A file whose listed `last_modified` equals the stored modified time is not read again. Adding a
+  comment does not change a file's `last_modified`, so the comments of an unchanged file are read again once per
+  UTC day (the day is kept in the file document's `version` as `<figma version>;comments=<yyyy-mm-dd>`); a changed
+  file always has its comments read again. Unchanged comment documents are not rewritten.
+- **Failures and rate limits.** Every chosen team and project is listed before anything is written or deleted: a
+  rejected token (401, or 403 "Invalid token" / "Token expired") or a team or project that cannot be read fails
+  the run (naming the team or project) and deletes nothing. A token missing a scope gets a plain message. One file
+  that cannot be read (403 Forbidden, 404, a bad reply) is counted failed and keeps its stored copy. HTTP 429 and
+  500/502/503/504 are waited out as `Retry-After` says (or 5, 10, 20, 40 s), at most 4 times per call; a 429 asking
+  for more than 60 s, or one still there after the retries, stops the run at once: what was already read is kept,
+  the rest is read at a later sync, and the run fails with "Figma is limiting how fast tools0 can read ... N of M
+  changed files were read". A missing last-editor (versions not allowed or not found) is not an error.
+- **Configuration.** `tools0.figma.api-url` (`TOOLS0_FIGMA_API_URL`, default `https://api.figma.com`; tests point
+  it at a local fake server) and `tools0.figma.max-chars`. No migration was needed.
+- **Agent.** `FIGMA` is a `search_knowledge` source kind, the system prompt says what Figma documents hold, and the
+  MCP `ask_docs` description lists Figma. Status page component `Figma`: OFF "not connected", OFF "connected,
+  nothing chosen yet", DOWN with the last failure, UP with document count and last sync.
+- **Not verified against real Figma.** Tests run the real HTTP client against a local fake Figma server built from
+  the published API reference; the exact reply shapes, the 403 texts, the link format and real rate-limit
+  behaviour can only be confirmed with a real token.

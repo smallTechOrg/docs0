@@ -43,6 +43,24 @@ public class DocumentStore {
         insert(tenantId, sourceId, doc, false, null);
     }
 
+    /** As {@link #upsert(long, long, DocumentWrite)}, also storing the source's {@code version} of the item. */
+    public void upsert(long tenantId, long sourceId, DocumentWrite doc, String version) {
+        insert(tenantId, sourceId, doc, false, version);
+    }
+
+    /** Replaces only the stored version of one live document. Returns true when it exists. */
+    public boolean setVersion(long tenantId, long sourceId, String externalId, String version) {
+        return jdbc.sql("""
+                        UPDATE document SET version = :version
+                        WHERE tenant_id = :tenant AND source_id = :source AND external_id = :externalId AND NOT deleted
+                        """)
+                .param("version", version, java.sql.Types.VARCHAR)
+                .param("tenant", tenantId)
+                .param("source", sourceId)
+                .param("externalId", externalId)
+                .update() > 0;
+    }
+
     /**
      * As {@link #upsert(long, long, DocumentWrite)} for a document only some people may see: it is
      * marked restricted and its principal set is replaced by {@code principals} (lowercase Slack user

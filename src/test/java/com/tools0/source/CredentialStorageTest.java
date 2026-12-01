@@ -69,6 +69,19 @@ class CredentialStorageTest extends IntegrationTest {
     }
 
     @Test
+    void aFigmaTokenIsStoredAsCiphertextOnly() throws Exception {
+        com.tools0.source.figma.FigmaConnection figma =
+                new com.tools0.source.figma.FigmaConnection(cipher, sources, credentials, store);
+
+        figma.connect(tenant.id(), "Asha Rao", "figd_PLAINFIGMATOKEN");
+
+        assertThat(wholeRow("FIGMA")).doesNotContain("figd_PLAINFIGMATOKEN").doesNotContain("PLAINFIGMA");
+        assertThat(wholeRow("FIGMA")).contains("Asha Rao");
+        assertThat(figma.token(tenant.id())).isEqualTo("figd_PLAINFIGMATOKEN");
+        assertThat(figma.credential(tenant.id()).orElseThrow().toString()).doesNotContain("PLAINFIGMA");
+    }
+
+    @Test
     void aTrelloKeyAndTokenAreStoredAsCiphertextOnly() throws Exception {
         TrelloConnection trello = new TrelloConnection(cipher, sources, credentials, store);
 

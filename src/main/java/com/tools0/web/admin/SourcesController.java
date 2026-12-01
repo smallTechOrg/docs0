@@ -87,11 +87,13 @@ public class SourcesController {
     private final ToolPanels toolPanels;
     private final SlackHistoryPanel slackHistory;
     private final GmailPanel gmail;
+    private final FigmaPanel figma;
 
     public SourcesController(Tools0Properties props, TenantService tenants, DriveConnection connection,
                              DriveClient drive, DriveConnector connector, GoogleOAuth oauth, FolderCounts counts,
                              SyncService syncService, SyncRunRepository runs, DocumentStore documents,
-                             ToolPanels toolPanels, SlackHistoryPanel slackHistory, GmailPanel gmail, SyncNow syncNow) {
+                             ToolPanels toolPanels, SlackHistoryPanel slackHistory, GmailPanel gmail, FigmaPanel figma,
+                             SyncNow syncNow) {
         this.props = props;
         this.tenants = tenants;
         this.connection = connection;
@@ -106,6 +108,7 @@ public class SourcesController {
         this.toolPanels = toolPanels;
         this.slackHistory = slackHistory;
         this.gmail = gmail;
+        this.figma = figma;
     }
 
     @GetMapping(PAGE)
@@ -116,6 +119,7 @@ public class SourcesController {
         toolPanels.addTo(model, tenantId, confirm);
         slackHistory.addTo(model, tenantId);
         gmail.addTo(model, tenantId, confirm);
+        figma.addTo(model, tenantId, confirm);
         model.addAttribute("csrf", AdminGuard.csrfToken(request.getSession()));
         model.addAttribute("tenantName", tenants.name(admin.tenantId()));
         model.addAttribute("redirectUri", props.googleRedirectUri());

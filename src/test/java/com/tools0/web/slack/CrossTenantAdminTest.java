@@ -78,7 +78,7 @@ class CrossTenantAdminTest extends MultiTenantTest {
         // Stale document pings, source actions, channel settings, admin list: all A's principal only.
         mvc.perform(form("/admin/insights/stale/" + b.document() + "/ping", sessionA)).andReturn();
         mvc.perform(form("/admin/sources/disconnect", sessionA).param("tenantId", tenantOfB)).andReturn();
-        for (String tool : List.of("linear", "trello", "grain")) {
+        for (String tool : List.of("linear", "trello", "grain", "figma")) {
             mvc.perform(form("/admin/sources/" + tool + "/disconnect", sessionA).param("sourceId",
                     Long.toString(b.driveSource()))).andReturn();
             mvc.perform(form("/admin/sources/" + tool + "/sync", sessionA)).andReturn();
