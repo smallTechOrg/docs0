@@ -14,7 +14,7 @@
 # start tools0-sync), never as the default compute account.
 # Secrets live in Secret Manager (project $PROJECT) and reach Cloud Run as `--set-secrets NAME=secret:latest`, so a
 # deploy never sees their values. Rotate one: add a new version of the secret, then deploy again (service and jobs).
-#   TOOLS0_ANTHROPIC_API_KEY=tools0-anthropic-api-key  TOOLS0_SLACK_BOT_TOKEN=tools0-slack-bot-token
+#   TOOLS0_LLM_API_KEY=tools0-router0-api-key      TOOLS0_SLACK_BOT_TOKEN=tools0-slack-bot-token
 #   TOOLS0_ENCRYPTION_KEY=tools0-encryption-key        TOOLS0_DATABASE_PASSWORD=tools0-database-password
 #   TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET=tools0-google-oauth-client-secret
 #   TOOLS0_ZER0_CLIENT_SECRET=tools0-zer0-client-secret TOOLS0_CRON_TOKEN=tools0-cron-token
@@ -23,20 +23,19 @@
 # values are never read; a dry run cannot know and says so):
 #   TOOLS0_ENCRYPTION_KEY_PREVIOUS=tools0-encryption-key-previous  (only during a key rotation; README "Rotating
 #   TOOLS0_ENCRYPTION_KEY")
-#   TOOLS0_LLM_API_KEY=tools0-router0-api-key  (the model gateway's key; with TOOLS0_LLM_BASE_URL and TOOLS0_LLM_MODEL
-#   it sets the model for the whole deployment, README "Model set by the deployment")
 # Deleting the secret (or disabling its versions) and deploying again removes the env var: --set-secrets replaces the set.
 # Everything else is a plain environment variable taken from THIS process's environment (GitHub Actions fills it from
 # the `production` environment's variables; see README "Deploying to Cloud Run"). Those values are written to a
 # private temporary file for `--env-vars-file` and are never printed. This script never reads or prints a .env file.
 # Required (apply only): TOOLS0_GOOGLE_OAUTH_CLIENT_ID TOOLS0_ZER0_ISSUER TOOLS0_ZER0_CLIENT_ID (Zer0 is the only admin
-#   sign-in and every MCP tool call needs a Zer0 identity; the app refuses to start without them)
+#   sign-in and every MCP tool call needs a Zer0 identity; the app refuses to start without them), and
+#   TOOLS0_LLM_BASE_URL TOOLS0_LLM_MODEL (the model: router0, with TOOLS0_LLM_API_KEY; README "Model set by the
+#   deployment"; there is no Anthropic key in the hosted deployment)
 # Optional (skipped when empty): TOOLS0_SLACK_SIGNING_SECRET (only if tools0 itself should take Slack events; Zer0
 #   does now) TOOLS0_TENANT_SLUG TOOLS0_TENANT_NAME TOOLS0_MONTHLY_BUDGET_USD
-#   TOOLS0_ANTHROPIC_MODEL TOOLS0_SLACK_HISTORY_DAYS TOOLS0_GRAIN_HISTORY_DAYS TOOLS0_GMAIL_HISTORY_DAYS
+#   TOOLS0_SLACK_HISTORY_DAYS TOOLS0_GRAIN_HISTORY_DAYS TOOLS0_GMAIL_HISTORY_DAYS
 #   TOOLS0_PROACTIVE_MAX_PER_HOUR TOOLS0_STALE_DAYS TOOLS0_AGENT_MAX_STEPS TOOLS0_NEW_TENANT_BUDGET_USD TOOLS0_TIMEZONE
-#   TOOLS0_ANTHROPIC_INPUT_PRICE TOOLS0_ANTHROPIC_OUTPUT_PRICE TOOLS0_DB_POOL_MAX
-#   Model set by the deployment: TOOLS0_LLM_BASE_URL TOOLS0_LLM_MODEL TOOLS0_LLM_INPUT_PRICE TOOLS0_LLM_OUTPUT_PRICE
+#   TOOLS0_DB_POOL_MAX TOOLS0_LLM_INPUT_PRICE TOOLS0_LLM_OUTPUT_PRICE
 #   Zer0 identity (spec/zer0-identity.md): TOOLS0_ZER0_TENANT TOOLS0_ZER0_TENANT_MAP (variables)
 # Creates ONLY: Cloud Run service tools0, Cloud Run Jobs tools0-sync and tools0-digest, Cloud Scheduler jobs tools0-sync
 # and tools0-digest, role tools0_app on ai-agent-db, WIF provider tools0-github, the domain mapping. The database
@@ -92,23 +91,22 @@ run() {  # print the command exactly as it will run; execute it only with --appl
 note() { echo "# $*"; }
 
 # Secret Manager: env NAME=secret name (always version latest). The same set for the service and both jobs.
-SECRET_ENV=(TOOLS0_ANTHROPIC_API_KEY=tools0-anthropic-api-key TOOLS0_SLACK_BOT_TOKEN=tools0-slack-bot-token
+SECRET_ENV=(TOOLS0_LLM_API_KEY=tools0-router0-api-key TOOLS0_SLACK_BOT_TOKEN=tools0-slack-bot-token
   TOOLS0_ENCRYPTION_KEY=tools0-encryption-key TOOLS0_DATABASE_PASSWORD=tools0-database-password
   TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET=tools0-google-oauth-client-secret TOOLS0_ZER0_CLIENT_SECRET=tools0-zer0-client-secret
   TOOLS0_CRON_TOKEN=tools0-cron-token)
 # Attached only when the secret exists in Secret Manager (see resolve_optional_secrets).
-OPTIONAL_SECRET_ENV=(TOOLS0_ENCRYPTION_KEY_PREVIOUS=tools0-encryption-key-previous TOOLS0_LLM_API_KEY=tools0-router0-api-key)
+OPTIONAL_SECRET_ENV=(TOOLS0_ENCRYPTION_KEY_PREVIOUS=tools0-encryption-key-previous)
 ATTACHED_SECRET_ENV=("${SECRET_ENV[@]}")
 build_set_secrets() {
   SET_SECRETS="$(for p in "${ATTACHED_SECRET_ENV[@]}"; do printf '%s:latest,' "$p"; done)"; SET_SECRETS="${SET_SECRETS%,}"
 }
 build_set_secrets
-REQUIRED_ENV=(TOOLS0_GOOGLE_OAUTH_CLIENT_ID TOOLS0_ZER0_ISSUER TOOLS0_ZER0_CLIENT_ID)
-OPTIONAL_ENV=(TOOLS0_SLACK_SIGNING_SECRET TOOLS0_TENANT_SLUG TOOLS0_TENANT_NAME TOOLS0_MONTHLY_BUDGET_USD TOOLS0_ANTHROPIC_MODEL
+REQUIRED_ENV=(TOOLS0_GOOGLE_OAUTH_CLIENT_ID TOOLS0_ZER0_ISSUER TOOLS0_ZER0_CLIENT_ID TOOLS0_LLM_BASE_URL TOOLS0_LLM_MODEL)
+OPTIONAL_ENV=(TOOLS0_SLACK_SIGNING_SECRET TOOLS0_TENANT_SLUG TOOLS0_TENANT_NAME TOOLS0_MONTHLY_BUDGET_USD
   TOOLS0_SLACK_HISTORY_DAYS TOOLS0_GRAIN_HISTORY_DAYS TOOLS0_GMAIL_HISTORY_DAYS TOOLS0_PROACTIVE_MAX_PER_HOUR
-  TOOLS0_STALE_DAYS TOOLS0_AGENT_MAX_STEPS TOOLS0_NEW_TENANT_BUDGET_USD TOOLS0_TIMEZONE TOOLS0_ANTHROPIC_INPUT_PRICE
-  TOOLS0_ANTHROPIC_OUTPUT_PRICE TOOLS0_DB_POOL_MAX
-  TOOLS0_LLM_BASE_URL TOOLS0_LLM_MODEL TOOLS0_LLM_INPUT_PRICE TOOLS0_LLM_OUTPUT_PRICE
+  TOOLS0_STALE_DAYS TOOLS0_AGENT_MAX_STEPS TOOLS0_NEW_TENANT_BUDGET_USD TOOLS0_TIMEZONE TOOLS0_DB_POOL_MAX
+  TOOLS0_LLM_INPUT_PRICE TOOLS0_LLM_OUTPUT_PRICE
   TOOLS0_ZER0_TENANT TOOLS0_ZER0_TENANT_MAP)
 # Not secret, fixed by this script (same values for the service and both jobs).
 FIXED_ENV=("TOOLS0_DATABASE_URL=jdbc:postgresql://$DB_HOST:5432/$DB_NAME?sslmode=require"
@@ -117,7 +115,7 @@ FIXED_ENV=("TOOLS0_DATABASE_URL=jdbc:postgresql://$DB_HOST:5432/$DB_NAME?sslmode
   "TOOLS0_SYNC_JOB_NAME=$SYNC_JOB" "TOOLS0_GCP_PROJECT=$PROJECT" "TOOLS0_GCP_REGION=$REGION")
 # Defaults for optional values that are not set at all.
 DEFAULT_ENV=("TOOLS0_TENANT_SLUG=smalltech" "TOOLS0_TENANT_NAME=smallTech" "TOOLS0_MONTHLY_BUDGET_USD=100"
-  "TOOLS0_ANTHROPIC_MODEL=claude-sonnet-5-5" "TOOLS0_DB_POOL_MAX=5")
+  "TOOLS0_DB_POOL_MAX=5")
 
 ENVFILE="<env-file>"
 make_env_file() {  # apply only: a 0600 JSON file of NAME->value read from the environment; deleted on exit
