@@ -555,20 +555,20 @@ unless you pass `--apply`) and the GitHub Actions workflow `.github/workflows/de
 
   | Env var | Secret |
   |---|---|
-  | `TOOLS0_ANTHROPIC_API_KEY` | `tools0-anthropic-api-key` |
   | `TOOLS0_SLACK_BOT_TOKEN` | `tools0-slack-bot-token` |
   | `TOOLS0_ENCRYPTION_KEY` | `tools0-encryption-key` (encrypts stored grants; change it only as in "Rotating `TOOLS0_ENCRYPTION_KEY`" below) |
   | `TOOLS0_ENCRYPTION_KEY_PREVIOUS` | `tools0-encryption-key-previous` (optional, only during a key rotation; attached only when the secret has an enabled version) |
-  | `TOOLS0_LLM_API_KEY` | `tools0-router0-api-key` (optional: the model gateway's key, see "Model set by the deployment"; attached only when the secret has an enabled version) |
+  | `TOOLS0_LLM_API_KEY` | `tools0-router0-api-key` (the router0 key, see "Model set by the deployment"; the hosted deployment has no Anthropic key) |
   | `TOOLS0_DATABASE_PASSWORD` | `tools0-database-password` |
   | `TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET` | `tools0-google-oauth-client-secret` |
   | `TOOLS0_ZER0_CLIENT_SECRET` | `tools0-zer0-client-secret` |
   | `TOOLS0_CRON_TOKEN` | `tools0-cron-token` (reserved) |
 
   `deploy.sh --apply` checks that each secret exists (by name only) before deploying. The other settings are plain
-  environment variables from the GitHub environment `production`, among them `TOOLS0_LLM_BASE_URL`,
-  `TOOLS0_LLM_MODEL` and the optional `TOOLS0_LLM_INPUT_PRICE` / `TOOLS0_LLM_OUTPUT_PRICE` (variables).
-- **Rotating a secret.** Add a new version (`printf %s "$NEW" | gcloud secrets versions add tools0-anthropic-api-key
+  environment variables from the GitHub environment `production`, among them the required `TOOLS0_LLM_BASE_URL`
+  (`https://api.router0.smalltech.in/v1`) and `TOOLS0_LLM_MODEL` (`claude-sonnet-5-5`) and the optional
+  `TOOLS0_LLM_INPUT_PRICE` / `TOOLS0_LLM_OUTPUT_PRICE` (variables).
+- **Rotating a secret.** Add a new version (`printf %s "$NEW" | gcloud secrets versions add tools0-router0-api-key
   --data-file=- --project ai-agent-boilerplate0`, or in the console), then deploy again (Actions -> Deploy, steps
   `deploy jobs`): a running revision keeps the value it started with. For the database password, also run
   `deploy/deploy.sh --apply --step db-user` (it sets the role's password from the secret) right before the deploy.
@@ -612,7 +612,9 @@ unless you pass `--apply`) and the GitHub Actions workflow `.github/workflows/de
    | `TOOLS0_ZER0_TENANT`, `TOOLS0_ZER0_TENANT_MAP` | variable, optional | Zer0 tenant hint for sign-in; `zer0slug:tools0slug` mapping when slugs differ |
    | `TOOLS0_PUBLIC_URL` | variable, optional | default `https://tools0.smalltech.in` |
    | `TOOLS0_TENANT_SLUG`, `TOOLS0_TENANT_NAME` | variable, optional | default `smalltech`, `smallTech` |
-   | `TOOLS0_MONTHLY_BUDGET_USD`, `TOOLS0_ANTHROPIC_MODEL` | variable, optional | default `100`, `claude-sonnet-5-5` |
+   | `TOOLS0_MONTHLY_BUDGET_USD` | variable, optional | default `100` |
+   | `TOOLS0_LLM_BASE_URL`, `TOOLS0_LLM_MODEL` | variable, required | `https://api.router0.smalltech.in/v1`, `claude-sonnet-5-5` |
+   | `TOOLS0_LLM_INPUT_PRICE`, `TOOLS0_LLM_OUTPUT_PRICE` | variable, optional | `2.00`, `10.00` (USD per million tokens) |
    | `TOOLS0_SLACK_HISTORY_DAYS`, `TOOLS0_GRAIN_HISTORY_DAYS`, `TOOLS0_GMAIL_HISTORY_DAYS`, `TOOLS0_PROACTIVE_MAX_PER_HOUR`, `TOOLS0_STALE_DAYS`, `TOOLS0_AGENT_MAX_STEPS`, `TOOLS0_NEW_TENANT_BUDGET_USD`, `TOOLS0_TIMEZONE`, `TOOLS0_DB_POOL_MAX` | variable, optional | same meaning as in [.env.example](.env.example); unset = app default |
 
    `TOOLS0_SLACK_APP_TOKEN` is not needed in HTTP mode.
