@@ -607,7 +607,6 @@ unless you pass `--apply`) and the GitHub Actions workflow `.github/workflows/de
    | Name | Kind | Purpose |
    |---|---|---|
    | `TOOLS0_GOOGLE_OAUTH_CLIENT_ID` | secret | Google OAuth web client id for Drive sign-in (its secret is in Secret Manager) |
-   | `TOOLS0_SLACK_SIGNING_SECRET` | secret, optional | Slack Basic Information -> Signing Secret; only if tools0 itself takes Slack events |
    | `TOOLS0_ZER0_ISSUER`, `TOOLS0_ZER0_CLIENT_ID` | variable | Zer0's public URL; tools0's client id at Zer0 (`tools0`). Required: the deploy and the app refuse to run without them |
    | `TOOLS0_ZER0_TENANT`, `TOOLS0_ZER0_TENANT_MAP` | variable, optional | Zer0 tenant hint for sign-in; `zer0slug:tools0slug` mapping when slugs differ |
    | `TOOLS0_PUBLIC_URL` | variable, optional | default `https://tools0.smalltech.in` |
@@ -648,8 +647,10 @@ Edit the same Slack app you already use for the laptop version, once the service
    `https://tools0.smalltech.in/slack/events` (it must show *Verified*, so the service has to be deployed with
    `TOOLS0_SLACK_SIGNING_SECRET` set), keep the existing bot events; Interactivity & Shortcuts -> on, Request URL
    `https://tools0.smalltech.in/slack/interactions`.
-2. **Basic Information -> App Credentials -> Signing Secret:** copy it into the GitHub secret
-   `TOOLS0_SLACK_SIGNING_SECRET`, then deploy again. (The Request URL check in step 1 only passes once the service runs
+2. **Basic Information -> App Credentials -> Signing Secret:** add it as a version of the Secret Manager secret
+   `tools0-slack-signing-secret` (`gcloud secrets create tools0-slack-signing-secret --data-file=-` once, then
+   `gcloud secrets versions add ... --data-file=-`; grant `tools0-run` secretAccessor), then deploy again: deploy.sh
+   mounts it as `TOOLS0_SLACK_SIGNING_SECRET` once it has an enabled version. (The Request URL check in step 1 only passes once the service runs
    with that secret.)
 3. **Install App -> Reinstall to Workspace** so the changed settings apply. The bot token stays the same; no app-level
    token (`xapp-`) is needed any more.
