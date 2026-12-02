@@ -508,7 +508,7 @@ class AgentServiceTest {
             assertThat(service.available()).isFalse();
             assertThat(service.status(1L).name()).isEqualTo("Anthropic");
             assertThat(service.status(1L).state()).isEqualTo(State.OFF);
-            assertThat(service.status(1L).detail()).isEqualTo("no API key configured");
+            assertThat(service.status(1L).detail()).isEqualTo("no model configured");
 
             AgentResult result = ask(service, "pricing?", List.of());
             assertThat(result.kind()).isEqualTo(Kind.ERROR);

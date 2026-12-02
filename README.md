@@ -48,6 +48,15 @@ prices per million tokens for the budget. **Test the endpoint without saving** m
 first; the model must support tool (function) calling. Every process, the Cloud Run jobs included, picks a
 change up within 15 seconds, with no redeploy. Choosing Anthropic again goes back to the key above.
 
+**Model set by the deployment.** Set `TOOLS0_LLM_BASE_URL`, `TOOLS0_LLM_MODEL` and `TOOLS0_LLM_API_KEY` (all three) to
+use an OpenAI-compatible endpoint for the whole deployment, service and jobs alike, from configuration instead of the
+Model page. It then outranks anything saved on the Model page, which shows the endpoint and model read-only with a
+note that the deployment sets them (and refuses to save). `TOOLS0_LLM_INPUT_PRICE` and `TOOLS0_LLM_OUTPUT_PRICE` (USD
+per million tokens) feed the monthly budget; they default to the Anthropic prices, which is right when the gateway
+serves the same Claude model. Leave any of the three unset and the Model page decides as before (tools0 logs a warning
+when only some are set). Production uses router0, smallTech's LLM gateway: `TOOLS0_LLM_BASE_URL=https://api.router0.smalltech.in/v1`,
+`TOOLS0_LLM_MODEL=claude-sonnet-5-5`, the key in Secret Manager as `tools0-router0-api-key`.
+
 ### 2. Slack app
 
 1. Go to <https://api.slack.com/apps> → **Create New App** → **From a manifest**, pick
@@ -544,14 +553,16 @@ unless you pass `--apply`) and the GitHub Actions workflow `.github/workflows/de
   | `TOOLS0_ANTHROPIC_API_KEY` | `tools0-anthropic-api-key` |
   | `TOOLS0_SLACK_BOT_TOKEN` | `tools0-slack-bot-token` |
   | `TOOLS0_ENCRYPTION_KEY` | `tools0-encryption-key` (encrypts stored grants; change it only as in "Rotating `TOOLS0_ENCRYPTION_KEY`" below) |
-  | `TOOLS0_ENCRYPTION_KEY_PREVIOUS` | `tools0-encryption-key-previous` (optional, only during a key rotation; attached only when the secret exists) |
+  | `TOOLS0_ENCRYPTION_KEY_PREVIOUS` | `tools0-encryption-key-previous` (optional, only during a key rotation; attached only when the secret has an enabled version) |
+  | `TOOLS0_LLM_API_KEY` | `tools0-router0-api-key` (optional: the model gateway's key, see "Model set by the deployment"; attached only when the secret has an enabled version) |
   | `TOOLS0_DATABASE_PASSWORD` | `tools0-database-password` |
   | `TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET` | `tools0-google-oauth-client-secret` |
   | `TOOLS0_ZER0_CLIENT_SECRET` | `tools0-zer0-client-secret` |
   | `TOOLS0_CRON_TOKEN` | `tools0-cron-token` (reserved) |
 
   `deploy.sh --apply` checks that each secret exists (by name only) before deploying. The other settings are plain
-  environment variables from the GitHub environment `production`.
+  environment variables from the GitHub environment `production`, among them `TOOLS0_LLM_BASE_URL`,
+  `TOOLS0_LLM_MODEL` and the optional `TOOLS0_LLM_INPUT_PRICE` / `TOOLS0_LLM_OUTPUT_PRICE` (variables).
 - **Rotating a secret.** Add a new version (`printf %s "$NEW" | gcloud secrets versions add tools0-anthropic-api-key
   --data-file=- --project ai-agent-boilerplate0`, or in the console), then deploy again (Actions -> Deploy, steps
   `deploy jobs`): a running revision keeps the value it started with. For the database password, also run

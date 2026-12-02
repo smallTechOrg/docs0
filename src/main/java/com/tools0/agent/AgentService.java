@@ -92,7 +92,7 @@ public class AgentService implements Agent, StatusContributor {
     public ComponentStatus status(long tenantId) {
         return available()
                 ? ComponentStatus.up(COMPONENT, llm.activeModel() != null ? llm.activeModel() : settings.model())
-                : ComponentStatus.off(COMPONENT, "no API key configured");
+                : ComponentStatus.off(COMPONENT, "no model configured");
     }
 
     @Override
@@ -102,7 +102,7 @@ public class AgentService implements Agent, StatusContributor {
         try {
             result = available()
                     ? loop(request, run)
-                    : run.error("not_configured: no Anthropic API key configured");
+                    : run.error("not_configured: no model configured");
         } catch (LlmException e) {
             result = run.error(e.type() + (e.getMessage() == null ? "" : ": " + KnowledgeTools.shorten(e.getMessage(), 200)));
         } catch (RuntimeException e) {

@@ -82,7 +82,8 @@ Roles are checked at sign-in. A role removed in Zer0 takes effect at the next si
 **Who is an admin is decided in Zer0 only.** Zer0's tenant owners grant the tools0 `admin` role, which covers
 bootstrap. The column `tenant.admin_emails` is no longer read or written (left in place, no destructive migration).
 The Model page (which applies to every tenant) is editable only in a single-company deployment; in multi-tenant
-mode nobody can change it from the admin pages.
+mode nobody can change it from the admin pages. When the deployment sets the model (`TOOLS0_LLM_*`), nobody can
+change it there either; the page shows the endpoint and model read-only.
 
 `AdminGuard` accepts only a `Zer0AdminSessions` session. `/admin/login` is outside the guard; `/auth/zer0/*` is
 outside `/admin`. In a single-company deployment the status page `/` needs the same sign-in. Hosted, `/health`

@@ -10,7 +10,7 @@
 | Database | PostgreSQL 14+ | One store for content, the keyword index, conversations and corrections. Full-text search (`tsvector` + GIN) is the retrieval index. No vector extension. |
 | Migrations | Flyway (`src/main/resources/db/migration`) | Schema changes are versioned and verifiable. |
 | Data access | Spring `JdbcClient` with hand-written SQL | Full-text queries and tenant scoping are explicit; no ORM. |
-| LLM | Anthropic via `com.anthropic:anthropic-java`, model `claude-sonnet-5-5` (env-overridable) | User chose Anthropic and Sonnet 5.5 for cost. |
+| LLM | Anthropic via `com.anthropic:anthropic-java`, model `claude-sonnet-5-5` (env-overridable); or any OpenAI-compatible endpoint set by the deployment (`TOOLS0_LLM_*`, production: router0) or on the Model page | User chose Anthropic and Sonnet 5.5 for cost; the operator moved production to the router0 gateway (same model). |
 | Slack | Bolt for Java: Socket Mode for the single-company pilot, HTTP events (own signature-verified controller) for the distributed app | User chose Socket Mode: no public URL while piloting; the distributed app needs HTTPS events. |
 | Google Drive | `google-api-services-drive` v3 with the admin's own Google sign-in (OAuth 2.0 authorization-code flow, offline access, `drive.readonly`) | User decision: no service account; Drive is connected from the dashboard. |
 | Text extraction | Drive export for Google Docs/Sheets/Slides; Apache PDFBox for PDFs | Whole-document plain text is what the agent reads. |

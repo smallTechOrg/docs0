@@ -149,6 +149,12 @@ in the messages, after the cached prefix.
 
 - Model `claude-sonnet-5-5` (user decision, for cost), overridable with
   `TOOLS0_ANTHROPIC_MODEL`.
+- **Provider precedence.** (1) The deployment: `TOOLS0_LLM_BASE_URL`, `TOOLS0_LLM_MODEL` and
+  `TOOLS0_LLM_API_KEY` all set select that OpenAI-compatible endpoint, priced with
+  `TOOLS0_LLM_INPUT_PRICE` / `TOOLS0_LLM_OUTPUT_PRICE` (default: the Anthropic prices); the Model page is
+  then read-only and says so. (2) Otherwise the `model_provider` row saved on the Model page. (3) Otherwise
+  Anthropic from the environment. Production runs (1) against router0 with `claude-sonnet-5-5`. On the
+  OpenAI-compatible path, usage `prompt_tokens` / `completion_tokens` feed the same cost and budget.
 - Thinking is adaptive. Effort `medium`.
 - `max_tokens` 16000, non-streaming requests; the Slack status line carries progress.
 - Non-beta Messages API with a manual loop, so each tool call can update the status line

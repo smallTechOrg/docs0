@@ -21,13 +21,16 @@ import org.springframework.web.servlet.view.RedirectView;
 /**
  * The Model page: which model provider the whole deployment uses. Anthropic (from the environment) or any
  * OpenAI-compatible endpoint. Only the operator may change it, because it applies to every tenant; in a
- * multi-company deployment a company's admin sees it read-only.
+ * multi-company deployment a company's admin sees it read-only. When the deployment sets the model (TOOLS0_LLM_*),
+ * the page shows that endpoint read-only and says so; nobody can change it here.
  */
 @Controller
 public class ModelController {
 
     static final String PAGE = "/admin/model";
     static final int MAX_FIELD = 500;
+    static final String MANAGED = "The model is set by the deployment (TOOLS0_LLM_BASE_URL, TOOLS0_LLM_MODEL and "
+            + "TOOLS0_LLM_API_KEY), so it cannot be changed on this page. Change or unset those settings and redeploy.";
 
     private final ModelProviderStore store;
     private final Tools0Properties props;
@@ -60,7 +63,9 @@ public class ModelController {
                         .withZone(java.time.ZoneOffset.UTC).format(view.updatedAt()));
         model.addAttribute("anthropicModel", props.anthropic() == null ? null : props.anthropic().model());
         model.addAttribute("anthropicConfigured", props.anthropic() != null && props.anthropic().configured());
-        model.addAttribute("canEdit", operator(admin));
+        model.addAttribute("managedByDeployment", store.managedByDeployment());
+        model.addAttribute("deployment", store.deployment().orElse(null));
+        model.addAttribute("canEdit", operator(admin) && !store.managedByDeployment());
         model.addAttribute("canStoreKey", cipher.available());
         return "model";
     }
@@ -79,6 +84,10 @@ public class ModelController {
         if (!operator(admin)) {
             flash.addFlashAttribute("error", "Only the operator can change the model, because it "
                     + "applies to every workspace.");
+            return to();
+        }
+        if (store.managedByDeployment()) {
+            flash.addFlashAttribute("error", MANAGED + " Nothing was changed.");
             return to();
         }
         if (ModelProviderStore.ANTHROPIC.equals(provider)) {

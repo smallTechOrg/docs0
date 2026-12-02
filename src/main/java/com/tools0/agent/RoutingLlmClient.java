@@ -8,8 +8,8 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 /**
- * The model tools0 talks to: Anthropic from the environment, or the OpenAI-compatible endpoint the operator chose on
- * the Model page. Decided on every call (through {@link ModelProviderStore}'s short cache), so a switch takes effect
+ * The model tools0 talks to: the OpenAI-compatible endpoint the deployment set (TOOLS0_LLM_*), else the one the
+ * operator chose on the Model page, else Anthropic from the environment. Decided on every call (through {@link ModelProviderStore}'s short cache), so a switch takes effect
  * within seconds. A conversation that has started keeps the provider it started with.
  */
 @Component
@@ -49,8 +49,10 @@ public class RoutingLlmClient implements LlmClient {
 
     @Override
     public String activeModel() {
+        String origin = store.managedByDeployment() ? " (OpenAI-compatible, set by the deployment)"
+                : " (OpenAI-compatible)";
         return store.openAi()
-                .map(s -> s.model() + " (OpenAI-compatible)")
+                .map(s -> s.model() + origin)
                 .orElse(anthropicSettings == null ? null : anthropicSettings.model());
     }
 
