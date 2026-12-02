@@ -31,8 +31,7 @@
 #   sign-in and every MCP tool call needs a Zer0 identity; the app refuses to start without them), and
 #   TOOLS0_LLM_BASE_URL TOOLS0_LLM_MODEL (the model: router0, with TOOLS0_LLM_API_KEY; README "Model set by the
 #   deployment"; there is no Anthropic key in the hosted deployment)
-# Optional (skipped when empty): TOOLS0_SLACK_SIGNING_SECRET (only if tools0 itself should take Slack events; Zer0
-#   does now) TOOLS0_TENANT_SLUG TOOLS0_TENANT_NAME TOOLS0_MONTHLY_BUDGET_USD
+# Optional (skipped when empty): TOOLS0_TENANT_SLUG TOOLS0_TENANT_NAME TOOLS0_MONTHLY_BUDGET_USD
 #   TOOLS0_SLACK_HISTORY_DAYS TOOLS0_GRAIN_HISTORY_DAYS TOOLS0_GMAIL_HISTORY_DAYS
 #   TOOLS0_PROACTIVE_MAX_PER_HOUR TOOLS0_STALE_DAYS TOOLS0_AGENT_MAX_STEPS TOOLS0_NEW_TENANT_BUDGET_USD TOOLS0_TIMEZONE
 #   TOOLS0_DB_POOL_MAX TOOLS0_LLM_INPUT_PRICE TOOLS0_LLM_OUTPUT_PRICE
@@ -96,14 +95,15 @@ SECRET_ENV=(TOOLS0_LLM_API_KEY=tools0-router0-api-key TOOLS0_SLACK_BOT_TOKEN=too
   TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET=tools0-google-oauth-client-secret TOOLS0_ZER0_CLIENT_SECRET=tools0-zer0-client-secret
   TOOLS0_CRON_TOKEN=tools0-cron-token)
 # Attached only when the secret exists in Secret Manager (see resolve_optional_secrets).
-OPTIONAL_SECRET_ENV=(TOOLS0_ENCRYPTION_KEY_PREVIOUS=tools0-encryption-key-previous)
+OPTIONAL_SECRET_ENV=(TOOLS0_ENCRYPTION_KEY_PREVIOUS=tools0-encryption-key-previous
+  TOOLS0_SLACK_SIGNING_SECRET=tools0-slack-signing-secret)
 ATTACHED_SECRET_ENV=("${SECRET_ENV[@]}")
 build_set_secrets() {
   SET_SECRETS="$(for p in "${ATTACHED_SECRET_ENV[@]}"; do printf '%s:latest,' "$p"; done)"; SET_SECRETS="${SET_SECRETS%,}"
 }
 build_set_secrets
 REQUIRED_ENV=(TOOLS0_GOOGLE_OAUTH_CLIENT_ID TOOLS0_ZER0_ISSUER TOOLS0_ZER0_CLIENT_ID TOOLS0_LLM_BASE_URL TOOLS0_LLM_MODEL)
-OPTIONAL_ENV=(TOOLS0_SLACK_SIGNING_SECRET TOOLS0_TENANT_SLUG TOOLS0_TENANT_NAME TOOLS0_MONTHLY_BUDGET_USD
+OPTIONAL_ENV=(TOOLS0_TENANT_SLUG TOOLS0_TENANT_NAME TOOLS0_MONTHLY_BUDGET_USD
   TOOLS0_SLACK_HISTORY_DAYS TOOLS0_GRAIN_HISTORY_DAYS TOOLS0_GMAIL_HISTORY_DAYS TOOLS0_PROACTIVE_MAX_PER_HOUR
   TOOLS0_STALE_DAYS TOOLS0_AGENT_MAX_STEPS TOOLS0_NEW_TENANT_BUDGET_USD TOOLS0_TIMEZONE TOOLS0_DB_POOL_MAX
   TOOLS0_LLM_INPUT_PRICE TOOLS0_LLM_OUTPUT_PRICE
@@ -130,6 +130,10 @@ env = {}
 for pair in pairs[:ndefaults]:
     k, v = pair.split("=", 1); env[k] = v
 names = os.environ.get("REQUIRED_NAMES", "").split() + os.environ.get("OPTIONAL_NAMES", "").split()
+# Plain env values are visible to anyone who can read the service; credentials belong in Secret Manager.
+bad = [k for k in names if any(w in k for w in ("SECRET", "PASSWORD", "TOKEN", "API_KEY", "ENCRYPTION_KEY", "PRIVATE_KEY"))]
+if bad:
+    sys.exit("ERROR: credential-like names in the plain env list (move them to SECRET_ENV): " + " ".join(bad))
 for k in names:
     if os.environ.get(k, ""):
         env[k] = os.environ[k]

@@ -59,14 +59,14 @@ jobs:
     timeout-minutes: 40
     environment: production # the settings below live in this GitHub environment
     env:
-      # Environment secrets still read here (not in Secret Manager): the OAuth client id is not secret but lives
-      # with the secrets; the Slack signing secret is optional (Zer0 takes Slack events now).
+      # Environment secret still read here (not in Secret Manager): the OAuth client id is not secret but lives
+      # with the secrets. TOOLS0_SLACK_SIGNING_SECRET (optional; Zer0 takes Slack events now) comes from Secret Manager
+      # secret tools0-slack-signing-secret, attached only when it has an enabled version.
       # TOOLS0_LLM_API_KEY (tools0-router0-api-key), TOOLS0_SLACK_BOT_TOKEN, TOOLS0_ENCRYPTION_KEY, TOOLS0_DATABASE_PASSWORD,
       # TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET, TOOLS0_ZER0_CLIENT_SECRET and TOOLS0_CRON_TOKEN come from Secret Manager.
       # TOOLS0_ENCRYPTION_KEY_PREVIOUS (key rotation only) comes from Secret Manager secret
       # tools0-encryption-key-previous; deploy.sh attaches it to the service and both jobs only when that secret has an
       # enabled version.
-      TOOLS0_SLACK_SIGNING_SECRET: ${{ secrets.TOOLS0_SLACK_SIGNING_SECRET }}
       TOOLS0_GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.TOOLS0_GOOGLE_OAUTH_CLIENT_ID }}
       # Variables (environment variables; all optional, deploy.sh has defaults)
       TOOLS0_PUBLIC_URL: ${{ vars.TOOLS0_PUBLIC_URL }}
