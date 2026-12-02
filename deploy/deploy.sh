@@ -19,9 +19,13 @@
 #   TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET=tools0-google-oauth-client-secret
 #   TOOLS0_ZER0_CLIENT_SECRET=tools0-zer0-client-secret TOOLS0_CRON_TOKEN=tools0-cron-token
 # With --apply the deploy checks that each secret exists (by name only; values are never read or printed).
-# Optional secret, attached only when it exists (checked by name with --apply; a dry run cannot know and says so):
+# Optional secrets, attached only when the secret has an enabled version (checked with --apply from version metadata;
+# values are never read; a dry run cannot know and says so):
 #   TOOLS0_ENCRYPTION_KEY_PREVIOUS=tools0-encryption-key-previous  (only during a key rotation; README "Rotating
-#   TOOLS0_ENCRYPTION_KEY"). Deleting the secret and deploying again removes the env var: --set-secrets replaces the set.
+#   TOOLS0_ENCRYPTION_KEY")
+#   TOOLS0_LLM_API_KEY=tools0-router0-api-key  (the model gateway's key; with TOOLS0_LLM_BASE_URL and TOOLS0_LLM_MODEL
+#   it sets the model for the whole deployment, README "Model set by the deployment")
+# Deleting the secret (or disabling its versions) and deploying again removes the env var: --set-secrets replaces the set.
 # Everything else is a plain environment variable taken from THIS process's environment (GitHub Actions fills it from
 # the `production` environment's variables; see README "Deploying to Cloud Run"). Those values are written to a
 # private temporary file for `--env-vars-file` and are never printed. This script never reads or prints a .env file.
@@ -32,6 +36,7 @@
 #   TOOLS0_ANTHROPIC_MODEL TOOLS0_SLACK_HISTORY_DAYS TOOLS0_GRAIN_HISTORY_DAYS TOOLS0_GMAIL_HISTORY_DAYS
 #   TOOLS0_PROACTIVE_MAX_PER_HOUR TOOLS0_STALE_DAYS TOOLS0_AGENT_MAX_STEPS TOOLS0_NEW_TENANT_BUDGET_USD TOOLS0_TIMEZONE
 #   TOOLS0_ANTHROPIC_INPUT_PRICE TOOLS0_ANTHROPIC_OUTPUT_PRICE TOOLS0_DB_POOL_MAX
+#   Model set by the deployment: TOOLS0_LLM_BASE_URL TOOLS0_LLM_MODEL TOOLS0_LLM_INPUT_PRICE TOOLS0_LLM_OUTPUT_PRICE
 #   Zer0 identity (spec/zer0-identity.md): TOOLS0_ZER0_TENANT TOOLS0_ZER0_TENANT_MAP (variables)
 # Creates ONLY: Cloud Run service tools0, Cloud Run Jobs tools0-sync and tools0-digest, Cloud Scheduler jobs tools0-sync
 # and tools0-digest, role tools0_app on ai-agent-db, WIF provider tools0-github, the domain mapping. The database
@@ -92,7 +97,7 @@ SECRET_ENV=(TOOLS0_ANTHROPIC_API_KEY=tools0-anthropic-api-key TOOLS0_SLACK_BOT_T
   TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET=tools0-google-oauth-client-secret TOOLS0_ZER0_CLIENT_SECRET=tools0-zer0-client-secret
   TOOLS0_CRON_TOKEN=tools0-cron-token)
 # Attached only when the secret exists in Secret Manager (see resolve_optional_secrets).
-OPTIONAL_SECRET_ENV=(TOOLS0_ENCRYPTION_KEY_PREVIOUS=tools0-encryption-key-previous)
+OPTIONAL_SECRET_ENV=(TOOLS0_ENCRYPTION_KEY_PREVIOUS=tools0-encryption-key-previous TOOLS0_LLM_API_KEY=tools0-router0-api-key)
 ATTACHED_SECRET_ENV=("${SECRET_ENV[@]}")
 build_set_secrets() {
   SET_SECRETS="$(for p in "${ATTACHED_SECRET_ENV[@]}"; do printf '%s:latest,' "$p"; done)"; SET_SECRETS="${SET_SECRETS%,}"
@@ -103,6 +108,7 @@ OPTIONAL_ENV=(TOOLS0_SLACK_SIGNING_SECRET TOOLS0_TENANT_SLUG TOOLS0_TENANT_NAME 
   TOOLS0_SLACK_HISTORY_DAYS TOOLS0_GRAIN_HISTORY_DAYS TOOLS0_GMAIL_HISTORY_DAYS TOOLS0_PROACTIVE_MAX_PER_HOUR
   TOOLS0_STALE_DAYS TOOLS0_AGENT_MAX_STEPS TOOLS0_NEW_TENANT_BUDGET_USD TOOLS0_TIMEZONE TOOLS0_ANTHROPIC_INPUT_PRICE
   TOOLS0_ANTHROPIC_OUTPUT_PRICE TOOLS0_DB_POOL_MAX
+  TOOLS0_LLM_BASE_URL TOOLS0_LLM_MODEL TOOLS0_LLM_INPUT_PRICE TOOLS0_LLM_OUTPUT_PRICE
   TOOLS0_ZER0_TENANT TOOLS0_ZER0_TENANT_MAP)
 # Not secret, fixed by this script (same values for the service and both jobs).
 FIXED_ENV=("TOOLS0_DATABASE_URL=jdbc:postgresql://$DB_HOST:5432/$DB_NAME?sslmode=require"
@@ -144,16 +150,16 @@ check_secrets() {  # apply only: every Secret Manager secret must exist (metadat
   fi
   note "ok: all ${#SECRET_ENV[@]} Secret Manager secrets exist"
 }
-resolve_optional_secrets() {  # attach each optional secret that exists (metadata only; values are never read)
+resolve_optional_secrets() {  # attach each optional secret that has an enabled version (metadata only; values are never read)
   local p
   ATTACHED_SECRET_ENV=("${SECRET_ENV[@]}")
   for p in "${OPTIONAL_SECRET_ENV[@]}"; do
     if [ "$APPLY" -ne 1 ]; then
-      note "optional secret ${p#*=} (${p%%=*}): attached only if it exists; a dry run does not check, so the command below omits it"
-    elif gcloud secrets describe "${p#*=}" --project "$PROJECT" --format='value(name)' >/dev/null 2>&1; then
-      ATTACHED_SECRET_ENV+=("$p"); note "optional secret ${p#*=} exists: attaching it as ${p%%=*}"
+      note "optional secret ${p#*=} (${p%%=*}): attached only if it has an enabled version; a dry run does not check, so the command below omits it"
+    elif [ -n "$(gcloud secrets versions list "${p#*=}" --project "$PROJECT" --filter='state=ENABLED' --limit 1 --format='value(name)' 2>/dev/null)" ]; then
+      ATTACHED_SECRET_ENV+=("$p"); note "optional secret ${p#*=} has an enabled version: attaching it as ${p%%=*}"
     else
-      note "optional secret ${p#*=} does not exist: ${p%%=*} is not set (normal outside a key rotation)"
+      note "optional secret ${p#*=} is missing or has no enabled version: ${p%%=*} is not set"
     fi
   done
   build_set_secrets
@@ -161,7 +167,7 @@ resolve_optional_secrets() {  # attach each optional secret that exists (metadat
 describe_env() {
   note "runtime service account: $SA"
   note "secrets from Secret Manager (env name=secret, version latest): ${SECRET_ENV[*]}"
-  note "optional secrets (attached only when they exist): ${OPTIONAL_SECRET_ENV[*]}"
+  note "optional secrets (attached only when they have an enabled version): ${OPTIONAL_SECRET_ENV[*]}"
   note "env vars (names only; values come from this process's environment and are never printed):"
   note "  from environment, required: ${REQUIRED_ENV[*]}"
   note "  from environment, optional (skipped when empty): ${OPTIONAL_ENV[*]}"

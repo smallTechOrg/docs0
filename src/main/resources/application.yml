@@ -46,6 +46,15 @@ tools0:
     input-price-per-mtok: ${TOOLS0_ANTHROPIC_INPUT_PRICE:2.00}
     output-price-per-mtok: ${TOOLS0_ANTHROPIC_OUTPUT_PRICE:10.00}
     max-steps: ${TOOLS0_AGENT_MAX_STEPS:12}
+  # An OpenAI-compatible endpoint chosen by the deployment (for example router0). With base URL, model and key all
+  # set, it is the model for the whole deployment and the Model page is read-only. Unset: the Model page decides.
+  llm:
+    base-url: ${TOOLS0_LLM_BASE_URL:}
+    model: ${TOOLS0_LLM_MODEL:}
+    api-key: ${TOOLS0_LLM_API_KEY:}
+    # USD per million tokens, for the monthly budget. Default: the Anthropic prices above (same model via a gateway).
+    input-price-per-mtok: ${TOOLS0_LLM_INPUT_PRICE:${TOOLS0_ANTHROPIC_INPUT_PRICE:2.00}}
+    output-price-per-mtok: ${TOOLS0_LLM_OUTPUT_PRICE:${TOOLS0_ANTHROPIC_OUTPUT_PRICE:10.00}}
   budget:
     # Hard monthly spend cap per tenant, in USD. 0 disables the cap.
     monthly-usd: ${TOOLS0_MONTHLY_BUDGET_USD:100}

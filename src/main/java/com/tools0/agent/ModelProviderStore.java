@@ -1,5 +1,6 @@
 package com.tools0.agent;
 
+import com.tools0.config.DeploymentLlmProperties;
 import com.tools0.crypto.TokenCipher;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -16,6 +17,9 @@ import org.springframework.stereotype.Component;
  * The operator's choice of model provider, one row for the whole deployment. Read through a short cache so a change
  * made on the Model page reaches every process (the web service and the Cloud Run jobs) within seconds, with no
  * redeploy.
+ *
+ * <p>The deployment can decide instead: when TOOLS0_LLM_BASE_URL, TOOLS0_LLM_MODEL and TOOLS0_LLM_API_KEY are all set
+ * ({@link DeploymentLlmProperties}), that endpoint is used and the stored row is ignored until they are unset again.
  */
 @Component
 public class ModelProviderStore {
@@ -38,6 +42,14 @@ public class ModelProviderStore {
                     .add(BigDecimal.valueOf(outputTokens).multiply(outputPricePerMtok))
                     .divide(BigDecimal.valueOf(1_000_000), 6, java.math.RoundingMode.HALF_UP);
         }
+
+        /** Without the key, so a log line or an error can never carry it. */
+        @Override
+        public String toString() {
+            return "OpenAiSettings[baseUrl=" + baseUrl + ", model=" + model + ", apiKey="
+                    + (apiKey == null || apiKey.isEmpty() ? "none" : "***") + ", inputPricePerMtok=" + inputPricePerMtok
+                    + ", outputPricePerMtok=" + outputPricePerMtok + "]";
+        }
     }
 
     /** What the Model page shows: never the key itself, only whether one is stored and its last four characters. */
@@ -47,22 +59,51 @@ public class ModelProviderStore {
     private final JdbcClient jdbc;
     private final TokenCipher cipher;
     private final Clock clock;
+    private final Optional<OpenAiSettings> deployment;
     private volatile Instant loadedAt = Instant.EPOCH;
     private volatile Optional<OpenAiSettings> cached = Optional.empty();
 
     @Autowired
-    public ModelProviderStore(JdbcClient jdbc, TokenCipher cipher) {
-        this(jdbc, cipher, Clock.systemUTC());
+    public ModelProviderStore(JdbcClient jdbc, TokenCipher cipher, DeploymentLlmProperties deployment) {
+        this(jdbc, cipher, deployment, Clock.systemUTC());
     }
 
-    ModelProviderStore(JdbcClient jdbc, TokenCipher cipher, Clock clock) {
+    ModelProviderStore(JdbcClient jdbc, TokenCipher cipher, DeploymentLlmProperties deployment, Clock clock) {
         this.jdbc = jdbc;
         this.cipher = cipher;
         this.clock = clock;
+        DeploymentLlmProperties d = deployment == null ? DeploymentLlmProperties.NONE : deployment;
+        this.deployment = d.configured()
+                ? Optional.of(new OpenAiSettings(d.baseUrl().strip(), d.model().strip(), d.apiKey().strip(),
+                        d.inputPrice(), d.outputPrice()))
+                : Optional.empty();
+        if (d.configured()) {
+            log.info("Model set by the deployment (TOOLS0_LLM_*): {} at {}; the Model page is read-only",
+                    d.model().strip(), d.baseUrl().strip());
+        } else if (d.partlyConfigured()) {
+            log.warn("TOOLS0_LLM_BASE_URL, TOOLS0_LLM_MODEL and TOOLS0_LLM_API_KEY are not all set, so they are "
+                    + "ignored and the Model page decides the model");
+        }
     }
 
-    /** The OpenAI-compatible endpoint when the operator chose one; empty means Anthropic from the environment. */
+    /** The endpoint the deployment set (TOOLS0_LLM_*); empty when the deployment leaves the choice to the Model page. */
+    public Optional<OpenAiSettings> deployment() {
+        return deployment;
+    }
+
+    /** True when the deployment decides the model, so the Model page cannot change it. */
+    public boolean managedByDeployment() {
+        return deployment.isPresent();
+    }
+
+    /**
+     * The OpenAI-compatible endpoint in use: the deployment's when set, else the one the operator chose on the Model
+     * page; empty means Anthropic from the environment.
+     */
     public Optional<OpenAiSettings> openAi() {
+        if (deployment.isPresent()) {
+            return deployment;
+        }
         Instant now = clock.instant();
         if (Duration.between(loadedAt, now).compareTo(CACHE) < 0) {
             return cached;

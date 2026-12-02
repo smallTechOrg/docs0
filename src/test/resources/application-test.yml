@@ -17,6 +17,10 @@ tools0:
     input-price-per-mtok: 2.00
     output-price-per-mtok: 10.00
     max-steps: 12
+  llm:
+    base-url: ""
+    model: ""
+    api-key: ""
   budget:
     monthly-usd: 100
   new-tenant-budget-usd: ""

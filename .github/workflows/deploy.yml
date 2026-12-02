@@ -64,7 +64,8 @@ jobs:
       # TOOLS0_ANTHROPIC_API_KEY, TOOLS0_SLACK_BOT_TOKEN, TOOLS0_ENCRYPTION_KEY, TOOLS0_DATABASE_PASSWORD,
       # TOOLS0_GOOGLE_OAUTH_CLIENT_SECRET, TOOLS0_ZER0_CLIENT_SECRET and TOOLS0_CRON_TOKEN come from Secret Manager.
       # TOOLS0_ENCRYPTION_KEY_PREVIOUS (key rotation only) comes from Secret Manager secret
-      # tools0-encryption-key-previous; deploy.sh attaches it to the service and both jobs only when that secret exists.
+      # tools0-encryption-key-previous; deploy.sh attaches it to the service and both jobs only when that secret has an
+      # enabled version. Likewise TOOLS0_LLM_API_KEY from tools0-router0-api-key (the model gateway's key).
       TOOLS0_SLACK_SIGNING_SECRET: ${{ secrets.TOOLS0_SLACK_SIGNING_SECRET }}
       TOOLS0_GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.TOOLS0_GOOGLE_OAUTH_CLIENT_ID }}
       # Variables (environment variables; all optional, deploy.sh has defaults)
@@ -82,6 +83,12 @@ jobs:
       TOOLS0_NEW_TENANT_BUDGET_USD: ${{ vars.TOOLS0_NEW_TENANT_BUDGET_USD }}
       TOOLS0_TIMEZONE: ${{ vars.TOOLS0_TIMEZONE }}
       TOOLS0_DB_POOL_MAX: ${{ vars.TOOLS0_DB_POOL_MAX }}
+      # Model set by the deployment (README "Model set by the deployment"): with TOOLS0_LLM_API_KEY from Secret
+      # Manager, these make the Model page read-only. Prices default to the Anthropic prices.
+      TOOLS0_LLM_BASE_URL: ${{ vars.TOOLS0_LLM_BASE_URL }}
+      TOOLS0_LLM_MODEL: ${{ vars.TOOLS0_LLM_MODEL }}
+      TOOLS0_LLM_INPUT_PRICE: ${{ vars.TOOLS0_LLM_INPUT_PRICE }}
+      TOOLS0_LLM_OUTPUT_PRICE: ${{ vars.TOOLS0_LLM_OUTPUT_PRICE }}
       # Zer0 identity (spec/zer0-identity.md): issuer and client id are required (the secret is in Secret Manager)
       TOOLS0_ZER0_ISSUER: ${{ vars.TOOLS0_ZER0_ISSUER }}
       TOOLS0_ZER0_CLIENT_ID: ${{ vars.TOOLS0_ZER0_CLIENT_ID }}

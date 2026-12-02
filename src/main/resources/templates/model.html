@@ -18,9 +18,22 @@
 
   <div class="card pad">
     <p>In use now: <b th:text="${inUse != null ? inUse : 'nothing configured'}">claude-sonnet-5-5</b></p>
-    <p class="sub" th:if="${changedAt != null}">Last changed <span th:text="${changedAt}"></span>
+    <p class="sub" th:if="${changedAt != null and !managedByDeployment}">Last changed <span th:text="${changedAt}"></span>
       <span th:if="${current.updatedBy != null}" th:text="${'by ' + current.updatedBy}"></span>.</p>
-    <p class="sub" th:unless="${canEdit}">Only the operator can change this, because it applies to every company.</p>
+    <p class="sub" th:if="${!canEdit and !managedByDeployment}">Only the operator can change this, because it applies to every company.</p>
+  </div>
+
+  <div class="card pad" th:if="${managedByDeployment}">
+    <h2 style="margin-top:0">Set by the deployment</h2>
+    <p>This deployment sets the model with <code>TOOLS0_LLM_BASE_URL</code>, <code>TOOLS0_LLM_MODEL</code> and
+      <code>TOOLS0_LLM_API_KEY</code>, so it cannot be changed here. What is saved on this page is ignored while those
+      are set. To change the model, change those settings and redeploy; unset them to choose on this page again.</p>
+    <p>Endpoint: <code th:text="${deployment.baseUrl}">https://api.router0.smalltech.in/v1</code><br>
+      Model: <code th:text="${deployment.model}">claude-sonnet-5-5</code><br>
+      API key: from the deployment (not shown)<br>
+      Prices per million tokens (USD), for the monthly budget: input <span th:text="${deployment.inputPricePerMtok}">2.00</span>,
+      output <span th:text="${deployment.outputPricePerMtok}">10.00</span>
+      (<code>TOOLS0_LLM_INPUT_PRICE</code>, <code>TOOLS0_LLM_OUTPUT_PRICE</code>)</p>
   </div>
 
   <form method="post" action="/admin/model" th:if="${canEdit}">
