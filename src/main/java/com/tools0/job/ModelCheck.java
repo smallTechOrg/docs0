@@ -49,7 +49,14 @@ public class ModelCheck {
             throw new IllegalStateException("No active tenant to record the model check for");
         }
         String model = llm.activeModel();
-        LlmClient.LlmTurn turn = llm.oneShot("You are a connection check. Call the reply tool.", "Say OK.", REPLY);
+        LlmClient.LlmTurn turn;
+        try {
+            turn = llm.oneShot("You are a connection check. Call the reply tool.", "Say OK.", REPLY);
+        } catch (LlmClient.LlmException e) {
+            // The type and the endpoint's own message; neither carries the key.
+            log.error("Model check failed: model={} type={} message={}", model, e.type(), e.getMessage());
+            throw e;
+        }
         BigDecimal cost = llm.costOf(turn.inputTokens(), turn.outputTokens());
         usage.record(tenant.id(), UsageLog.MODEL_CHECK, turn.inputTokens(), turn.outputTokens(), cost);
         log.info("Model check: tenant={} model={} toolCalls={} inputTokens={} outputTokens={} costUsd={}", tenant.id(),

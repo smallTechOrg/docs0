@@ -51,6 +51,44 @@ class OpenAiCompatibleLlmClientTest {
     }
 
     @Test
+    void aModelThatRefusesAForcedToolGetsAutoAndIsRememberedAsSuch() {
+        String refusal = """
+                {"error":{"code":"upstream_rejected_request","type":"invalid_request_error","message":"meshapi: The model \
+                returned the following errors: tool_choice: type \\"tool\\" and \\"any\\" are not supported for this model."}}""";
+        String answer = """
+                {"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","content":null,
+                 "tool_calls":[{"id":"c1","type":"function","function":{"name":"reply","arguments":"{\\"text\\":\\"OK\\"}"}}]}}],
+                 "usage":{"prompt_tokens":392,"completion_tokens":47}}""";
+        replies.add(new String[] {"400", refusal});
+        replies.add(new String[] {"200", answer});
+        replies.add(new String[] {"200", answer});
+        var client = new OpenAiCompatibleLlmClient(base, "claude-sonnet-5-5", "sk-test-1234");
+        LlmClient.ToolSpec reply = new LlmClient.ToolSpec("reply", "Reply.",
+                java.util.Map.of("text", java.util.Map.of("type", "string")), List.of("text"), true);
+
+        LlmTurn first = client.oneShot("Call the reply tool.", "Say OK.", reply);
+        LlmTurn second = client.oneShot("Call the reply tool.", "Say OK.", reply);
+
+        assertThat(first.toolCalls()).hasSize(1);
+        assertThat(second.toolCalls()).hasSize(1);
+        assertThat(requests).hasSize(3);
+        assertThat(requests.get(0).get("tool_choice").isJsonObject()).isTrue();
+        assertThat(requests.get(1).get("tool_choice").getAsString()).isEqualTo("auto");
+        assertThat(requests.get(2).get("tool_choice").getAsString()).isEqualTo("auto");
+    }
+
+    @Test
+    void anotherBadRequestIsNotRetried() {
+        replies.add(new String[] {"400", "{\"error\":{\"type\":\"invalid_request_error\",\"message\":\"max_tokens too large\"}}"});
+        var client = new OpenAiCompatibleLlmClient(base, "m", "k");
+        LlmClient.ToolSpec reply = new LlmClient.ToolSpec("reply", "Reply.",
+                java.util.Map.of("text", java.util.Map.of("type", "string")), List.of("text"), true);
+
+        assertThatThrownBy(() -> client.oneShot("s", "u", reply)).isInstanceOf(LlmClient.LlmException.class);
+        assertThat(requests).hasSize(1);
+    }
+
+    @Test
     void runsAToolLoopKeepingTheHistoryInOpenAiShape() {
         replies.add(new String[] {"200", """
                 {"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","content":null,

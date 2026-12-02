@@ -34,6 +34,7 @@ public class OpenAiCompatibleLlmClient implements LlmClient {
     private final String model;
     private final String apiKey;
     private final HttpClient http;
+    private volatile boolean forcedToolChoiceRefused;
 
     public OpenAiCompatibleLlmClient(String baseUrl, String model, String apiKey) {
         this(baseUrl, model, apiKey, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build());
@@ -55,19 +56,41 @@ public class OpenAiCompatibleLlmClient implements LlmClient {
         return new Session(systemPrompt, tools);
     }
 
+    /**
+     * The one tool is forced, unless this endpoint's model refused a forced tool_choice before (Claude Sonnet 5.5 and
+     * Opus 5.5 do, also through a gateway such as router0): then {@code auto}, and the prompt asks for the tool.
+     */
     @Override
     public LlmTurn oneShot(String systemPrompt, String userText, ToolSpec tool) {
         JsonArray messages = new JsonArray();
         messages.add(message("system", systemPrompt));
         messages.add(message("user", userText));
         JsonObject body = request(messages, List.of(tool), ONE_SHOT_MAX_TOKENS);
-        JsonObject choice = new JsonObject();
-        choice.addProperty("type", "function");
-        JsonObject fn = new JsonObject();
-        fn.addProperty("name", tool.name());
-        choice.add("function", fn);
-        body.add("tool_choice", choice);
+        if (!forcedToolChoiceRefused) {
+            JsonObject choice = new JsonObject();
+            choice.addProperty("type", "function");
+            JsonObject fn = new JsonObject();
+            fn.addProperty("name", tool.name());
+            choice.add("function", fn);
+            JsonObject forced = body.deepCopy();
+            forced.add("tool_choice", choice);
+            try {
+                return toTurn(call(forced)).turn();
+            } catch (LlmException e) {
+                if (!refusesForcedToolChoice(e)) {
+                    throw e;
+                }
+                forcedToolChoiceRefused = true; // remembered: later calls go straight to auto
+            }
+        }
+        body.addProperty("tool_choice", "auto");
         return toTurn(call(body)).turn();
+    }
+
+    /** An HTTP 400 that names tool_choice: the model does not accept a forced tool. */
+    static boolean refusesForcedToolChoice(LlmException e) {
+        return e.type() != null && e.type().contains("HTTP 400") && e.getMessage() != null
+                && e.getMessage().toLowerCase(java.util.Locale.ROOT).contains("tool_choice");
     }
 
     JsonObject request(JsonArray messages, List<ToolSpec> tools, int maxTokens) {
