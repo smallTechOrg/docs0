@@ -111,6 +111,31 @@ class ModelPageDeploymentConfigTest extends com.tools0.Phase6IntegrationTest {
         assertThat(store.openAi().orElseThrow().toString()).doesNotContain(KEY);
     }
 
+    @Autowired
+    com.tools0.tenant.TenantService tenants;
+
+    @Autowired
+    com.tools0.budget.UsageLog usageLog;
+
+    @Test
+    void theModelCheckJobCallsTheDeploymentsModelAndRecordsTheCost() {
+        long tenant = tenants.active().getFirst().id();
+        jdbc.sql("DELETE FROM usage_log WHERE purpose = 'model_check'").update();
+
+        new com.tools0.job.ModelCheck(router, tenants, usageLog).run(
+                new com.tools0.job.JobRunner.Job("model-check", java.util.OptionalLong.of(tenant),
+                        java.util.OptionalLong.empty()));
+
+        var row = jdbc.sql("SELECT input_tokens, output_tokens, cost_usd FROM usage_log WHERE purpose = 'model_check'")
+                .query((rs, n) -> new Object[] {rs.getLong(1), rs.getLong(2), rs.getBigDecimal(3)}).single();
+        assertThat(row[0]).isEqualTo(1200L);
+        assertThat(row[1]).isEqualTo(30L);
+        // 1200 x $3 + 30 x $15 per million tokens
+        assertThat((BigDecimal) row[2]).isEqualByComparingTo(new BigDecimal("0.00405"));
+        assertThat(AUTH.get()).isEqualTo("Bearer " + KEY);
+        jdbc.sql("DELETE FROM usage_log WHERE purpose = 'model_check'").update();
+    }
+
     @Test
     void itOutranksWhatWasSavedOnTheModelPage() {
         jdbc.sql("""

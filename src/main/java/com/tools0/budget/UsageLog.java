@@ -14,6 +14,8 @@ public class UsageLog {
     public static final String PROACTIVE_JUDGE = "proactive_judge";
     public static final String PROACTIVE_ANSWER = "proactive_answer";
     public static final String THEMES = "themes";
+    /** One tiny call made by the model-check job (com.tools0.job.ModelCheck). */
+    public static final String MODEL_CHECK = "model_check";
 
     private final JdbcClient jdbc;
 
