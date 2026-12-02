@@ -18,8 +18,10 @@ import org.springframework.context.ConfigurableApplicationContext;
  * log and does not fail the job); non-zero means the job itself crashed (the context did not start, the database
  * was unreachable).
  *
- * <p>Arguments: {@code --tools0.job=sync|digest}, and for sync the optional {@code --tools0.job.tenant=<id>} and
- * {@code --tools0.job.source=<id>} (what the Sources page "Sync now" button asks for).
+ * <p>Arguments: {@code --tools0.job=sync|digest|model-check}, and for sync the optional {@code --tools0.job.tenant=<id>}
+ * and {@code --tools0.job.source=<id>} (what the Sources page "Sync now" button asks for). {@code model-check} makes one
+ * tiny call through the model in use and records it in the usage log ({@link ModelCheck}); it fails (exit 1) when the
+ * model does not answer.
  */
 public final class JobRunner {
 
@@ -27,6 +29,8 @@ public final class JobRunner {
     private static final String JOB = "--tools0.job=";
     private static final String TENANT = "--tools0.job.tenant=";
     private static final String SOURCE = "--tools0.job.source=";
+    /** One tiny call through the model in use, recorded in the usage log (see {@link ModelCheck}). */
+    static final String MODEL_CHECK = "model-check";
 
     /** What to run. Tenant and source are empty when not narrowed. */
     public record Job(String name, OptionalLong tenantId, OptionalLong sourceId) {}
@@ -58,8 +62,9 @@ public final class JobRunner {
                 source = OptionalLong.of(id(arg.substring(SOURCE.length())));
             }
         }
-        if (!"sync".equals(name) && !"digest".equals(name)) {
-            throw new IllegalArgumentException("Unknown job (use --tools0.job=sync or --tools0.job=digest)");
+        if (!"sync".equals(name) && !"digest".equals(name) && !MODEL_CHECK.equals(name)) {
+            throw new IllegalArgumentException(
+                    "Unknown job (use --tools0.job=sync, --tools0.job=digest or --tools0.job=model-check)");
         }
         return new Job(name, tenant, source);
     }
@@ -101,7 +106,11 @@ public final class JobRunner {
         try {
             context = new SpringApplicationBuilder(Tools0Application.class).web(WebApplicationType.NONE)
                     .run(contextArgs(args));
-            context.getBean(JobTasks.class).run(job);
+            if (MODEL_CHECK.equals(job.name())) {
+                context.getBean(ModelCheck.class).run(job);
+            } else {
+                context.getBean(JobTasks.class).run(job);
+            }
         } catch (Throwable t) {
             log.error("Job {} crashed: {}", job.name(), t.getClass().getName());
             code = 1;

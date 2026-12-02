@@ -41,6 +41,7 @@ class JobRunnerTest {
         assertThat(JobRunner.parse(new String[] {"--tools0.job=sync", "--tools0.job.tenant=3", "--tools0.job.source=9"}))
                 .isEqualTo(new JobRunner.Job("sync", OptionalLong.of(3), OptionalLong.of(9)));
         assertThat(JobRunner.parse(new String[] {"--tools0.job=digest"}).name()).isEqualTo("digest");
+        assertThat(JobRunner.parse(new String[] {"--tools0.job=model-check"}).name()).isEqualTo("model-check");
     }
 
     @Test

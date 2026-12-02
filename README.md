@@ -57,6 +57,11 @@ serves the same Claude model. Leave any of the three unset and the Model page de
 when only some are set). Production uses router0, smallTech's LLM gateway: `TOOLS0_LLM_BASE_URL=https://api.router0.smalltech.in/v1`,
 `TOOLS0_LLM_MODEL=claude-sonnet-5-5`, the key in Secret Manager as `tools0-router0-api-key`.
 
+**Checking the model end to end.** `--tools0.job=model-check` makes one tiny tool call through whichever model is in use
+(the same routing as answers) and records it in the usage log (purpose `model_check`, on the Costs page). Hosted, run
+it as a one-off execution of the sync job: `gcloud run jobs execute tools0-sync --region us-central1 --project
+ai-agent-boilerplate0 --args=--tools0.job=model-check --wait`; it exits non-zero when the model does not answer.
+
 ### 2. Slack app
 
 1. Go to <https://api.slack.com/apps> → **Create New App** → **From a manifest**, pick
